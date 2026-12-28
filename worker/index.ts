@@ -1,3 +1,5 @@
+import { getImportPlan, importChunk } from "./catalog-sync";
+
 interface Env {
   DB: D1Database; ASSETS: Fetcher; BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string;
   ADMIN_IDS?: string; APP_URL?: string;
@@ -43,6 +45,16 @@ async function api(req:Request,env:Env):Promise<Response>{
  if(p.startsWith("/api/admin/")&&req.method==="POST"){
   if(!await admin(req,env))return json({error:"Admin access required. Open this Mini App from an authorized Telegram account."},403);
   const b=await req.json() as Record<string,any>;
+  if(p==="/api/admin/import-plan"){
+   try{return json({ok:true,categories:await getImportPlan()});}
+   catch(e){return json({error:e instanceof Error?e.message:"Unable to read catalog indexes"},502);}
+  }
+  if(p==="/api/admin/import-chunk"){
+   const category=b.category,chunk=Number(b.chunk);
+   if(!["hollywood","bollywood"].includes(category)||!Number.isInteger(chunk)||chunk<1)return json({error:"Valid category and positive chunk number required"},400);
+   try{return json({ok:true,...await importChunk(env.DB,category,chunk)});}
+   catch(e){return json({error:e instanceof Error?e.message:"Catalog import failed"},502);}
+  }
   if(p==="/api/admin/title"){
    if(!b.title||!["movie","series"].includes(b.content_type))return json({error:"Title and valid content_type are required"},400);
    const s=slug(String(b.slug||b.title));if(!s)return json({error:"Invalid slug"},400);
