@@ -4,7 +4,7 @@ type Title={id:number;slug:string;title:string;synopsis:string;poster_url:string
 type Season={id:number;season_number:number;name:string|null}; type Episode={id:number;season_id:number;episode_number:number;title:string|null;synopsis:string};
 type Detail={title:Title;links:LinkItem[];seasons:Season[];episodes:Episode[]};
 declare global{interface Window{Telegram?:{WebApp?:{ready():void;expand():void;initData:string}}}}
-const api=async(path:string,init?:RequestInit)=>{const r=await fetch(path,{...init,headers:{"content-type":"application/json","x-telegram-init-data":window.Telegram?.WebApp?.initData||"",...(init?.headers||{})}});const d=await r.json();if(!r.ok)throw new Error(d.error||"Request failed");return d;};
+const api=async(path:string,init?:RequestInit)=>{const r=await fetch(path,{...init,headers:{"content-type":"application/json","x-telegram-init-data":window.Telegram?.WebApp?.initData||"",...(init?.headers||{})}});const d:any=await r.json();if(!r.ok)throw new Error(d.error||"Request failed");return d;};
 export default function App(){
  const [query,setQuery]=useState(""),[type,setType]=useState(""),[category,setCategory]=useState(""),[items,setItems]=useState<Title[]>([]),[categories,setCategories]=useState<string[]>([]),[detail,setDetail]=useState<Detail|null>(null),[episodeLinks,setEpisodeLinks]=useState<Record<number,LinkItem[]>>({}),[selected,setSelected]=useState<number[]>([]),[error,setError]=useState(""),[busy,setBusy]=useState(false),[page,setPage]=useState(1),[syncing,setSyncing]=useState(false),[syncStatus,setSyncStatus]=useState("");
  useEffect(()=>{window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand();},[]);
