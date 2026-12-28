@@ -17,7 +17,7 @@ export async function getImportPlan() {
 function episodeNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
   if (typeof value !== "string" || /batch|zip/i.test(value)) return null;
-  const match = value.match(/(?:episode|ep|e)\\s*0*(\\d+)/i) || value.match(/^\\s*(\\d+)\\s*$/);
+  const match = value.match(/(?:episode|ep|e)\s*0*(\d+)/i) || value.match(/^\s*(\d+)\s*$/);
   return match ? Number(match[1]) : null;
 }
 
