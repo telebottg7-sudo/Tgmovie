@@ -83,7 +83,7 @@ export async function importChunk(db: D1Database, category: FeedCategory, chunk:
             (SELECT e.id FROM episodes e JOIN seasons s ON s.id=e.season_id
              WHERE s.title_id=t.id AND s.season_number=? AND e.episode_number=? LIMIT 1)
           ELSE NULL END,
-          ?,?,?,?,?,?
+          ?,?,?,?,?
         FROM titles t WHERE t.source_category=? AND t.source_id=?`)
         .bind(season && ep ? 1 : null, season && ep ? 1 : null, season, ep, quality, language, format, sourceLabel, url.toString(), category, sourceId));
       linksImported++;
