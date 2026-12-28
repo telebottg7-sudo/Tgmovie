@@ -1,0 +1,5 @@
+BOT_TOKEN=replace_me
+TELEGRAM_WEBHOOK_SECRET=replace_with_random_secret
+ADMIN_TOKEN=replace_with_long_random_secret
+ADMIN_IDS=123456789
+APP_URL=http://localhost:8787
