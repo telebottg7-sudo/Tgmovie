@@ -46,7 +46,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   if(!await admin(req,env))return json({error:"Admin access required. Open this Mini App from an authorized Telegram account."},403);
   const b=await req.json() as Record<string,any>;
   if(p==="/api/admin/import-plan"){
-   try{return json({ok:true,categories:await getImportPlan()});}
+   try{return json({ok:true,categories:await getImportPlan(env.DB)});}
    catch(e){return json({error:e instanceof Error?e.message:"Unable to read catalog indexes"},502);}
   }
   if(p==="/api/admin/import-chunk"){
