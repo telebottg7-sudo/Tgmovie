@@ -34,9 +34,9 @@ export async function unifiedApi(req:Request,db:DB):Promise<Response>{
   if(type&&!["movie","series"].includes(type))return response({error:"type must be movie or series."},400);
   const page=safeInt(url.searchParams.get("page"),1,1,1000000);
   const limit=safeInt(url.searchParams.get("limit"),20,1,50);
-  const sourceCategory=source==="all"?"":source==="hollywood"?"Hollywood":"Bollywood";
-  const where="(?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='' OR category=?) AND (?='' OR content_type=?) AND (?='' OR category=?)";
-  const binds=[query,query,query,sourceCategory,sourceCategory,type,type,category,category];
+  const sourceCategory=source==="all"?category:source==="hollywood"?"Hollywood":"Bollywood";
+  const where="(?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='' OR category=?) AND (?='' OR content_type=?)";
+  const binds=[query,query,query,sourceCategory,sourceCategory,type,type];
   const totalRow=await db.prepare("SELECT COUNT(*) AS total FROM titles WHERE "+where).bind(...binds).first<{total:number}>();
   const rows=await db.prepare("SELECT id,slug,title,original_title,synopsis,poster_url,release_year,content_type,category,language,tmdb_id,rating FROM titles WHERE "+where+" ORDER BY COALESCE(release_year,0) DESC,title COLLATE NOCASE LIMIT ? OFFSET ?")
     .bind(...binds,limit,(page-1)*limit).all();
