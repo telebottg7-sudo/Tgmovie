@@ -20,6 +20,7 @@ export default function App() {
   const [type,setType] = useState("");
   const [category,setCategory] = useState("");
   const [items,setItems] = useState<Title[]>([]);
+  const [savedItems,setSavedItems] = useState<Title[]>([]);
   const [categories,setCategories] = useState<string[]>([]);
   const [detail,setDetail] = useState<Detail|null>(null);
   const [episodeLinks,setEpisodeLinks] = useState<Record<number,LinkItem[]>>({});
@@ -35,6 +36,7 @@ export default function App() {
 
   useEffect(()=>{ window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand(); },[]);
   useEffect(()=>{ localStorage.setItem("tgmovie-watchlist",JSON.stringify(watchlist)); },[watchlist]);
+  useEffect(()=>{ if(tab!=="saved")return; let active=true; Promise.all(watchlist.map(id=>api("/api/titles/"+id).then(data=>data.title as Title).catch(()=>null))).then(rows=>{if(active)setSavedItems(rows.filter(Boolean) as Title[])}); return ()=>{active=false}; },[tab,watchlist]);
   useEffect(()=>{ localStorage.setItem("tgmovie-recent",JSON.stringify(recent)); },[recent]);
   useEffect(()=>{ localStorage.setItem("tgmovie-theme",theme); document.documentElement.dataset.theme=theme; },[theme]);
   useEffect(()=>{
@@ -49,9 +51,9 @@ export default function App() {
   },[query,type,category,page]);
 
   const visibleItems=useMemo(()=>{
-    let list=tab==="saved"?items.filter(item=>watchlist.includes(item.id)):items;
+    let list=tab==="saved"?savedItems:items;
     return [...list].sort((a,b)=>sort==="oldest"?(a.release_year||0)-(b.release_year||0):sort==="title"?a.title.localeCompare(b.title):(b.release_year||0)-(a.release_year||0));
-  },[items,tab,watchlist,sort]);
+  },[items,savedItems,tab,sort]);
   const groups=useMemo(()=>detail?.seasons.map(season=>({...season,episodes:detail.episodes.filter(ep=>ep.season_id===season.id)}))||[],[detail]);
 
   async function openTitle(item:Title) {
@@ -116,7 +118,7 @@ export default function App() {
       <nav className="catalog-tabs"><button className={tab==="discover"?"selected":""} onClick={()=>setTab("discover")}>Discover</button><button className={tab==="saved"?"selected":""} onClick={()=>setTab("saved")}>♡ Watchlist <span>{watchlist.length}</span></button></nav>
       <div className="filter-bar">
         <div className="type-filters"><button className={!type?"selected":""} onClick={()=>{setType("");setPage(1);}}>All</button><button className={type==="movie"?"selected":""} onClick={()=>{setType("movie");setPage(1);}}>Movies</button><button className={type==="series"?"selected":""} onClick={()=>{setType("series");setPage(1);}}>Series</button></div>
-        <select value={category} onChange={e=>{setCategory(e.target.value);setPage(1);}}><option value="">All genres</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select>
+        <select value={category} onChange={e=>{setCategory(e.target.value);setPage(1);}}><option value="">All sources</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select>
       </div>
       <div className="catalog-heading"><div><div className="eyebrow">{tab==="saved"?"YOUR COLLECTION":"EXPLORE"}</div><h2>{tab==="saved"?"Watchlist":"Popular in your catalog"}</h2></div><select className="sort-select" value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></div>
       {error&&<p className="error-state">{error}</p>}
