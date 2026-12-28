@@ -14,6 +14,24 @@ export default function App(){
  async function loadEpisode(id:number){try{const d=await api("/api/episodes/"+id+"/links");setEpisodeLinks(p=>({...p,[id]:d.links}))}catch(e){setError((e as Error).message)}}
  function toggle(id:number){setSelected(p=>p.includes(id)?p.filter(x=>x!==id):[...p,id])}
  async function send(){setBusy(true);try{await api("/api/send-links",{method:"POST",body:JSON.stringify({linkIds:selected})});setSelected([]);alert("Selected links sent to your Telegram chat.")}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+ async function syncCatalog(){
+  setSyncing(true);setSyncStatus("Reading catalog indexes…");setError("");
+  try{
+   const plan=await api("/api/admin/import-plan",{method:"POST",body:"{}"});
+   const jobs=Object.entries(plan.categories||{}).flatMap(([category,chunks])=>(chunks as number[]).map(chunk=>({category,chunk})));
+   if(!jobs.length){setSyncStatus("No catalog chunks found.");return;}
+   let done=0;
+   for(const job of jobs){
+    const result=await api("/api/admin/import-chunk",{method:"POST",body:JSON.stringify(job)});
+    done++;
+    setSyncStatus("Imported "+done+"/"+jobs.length+" chunks · "+job.category+" #"+job.chunk+" · "+result.imported+" titles / "+result.linksImported+" links");
+   }
+   const refreshed=await api("/api/titles?q="+encodeURIComponent(query)+"&type="+type+"&category="+encodeURIComponent(category)+"&page="+page);
+   setItems(refreshed.items);setCategories((refreshed.categories||[]).map((x:any)=>x.category).filter(Boolean));
+   setSyncStatus("Sync complete · "+jobs.length+" chunks imported.");
+  }catch(e){setError((e as Error).message);setSyncStatus("Catalog sync stopped.");}
+  finally{setSyncing(false);}
+ }
  const linkRow=(l:LinkItem)=><label className="link" key={l.id}><input type="checkbox" checked={selected.includes(l.id)} onChange={()=>toggle(l.id)}/><span><b>{l.quality}</b><small>{l.language} · {l.format} · {l.source_label}</small></span><a href={l.url} target="_blank" rel="noreferrer">Open ↗</a></label>;
  return <main className="shell"><header className="top"><div className="brand"><span className="logo">▶</span><div><b>Tgmovie</b><small>Your media library</small></div></div><span className="pill">TELEGRAM MINI APP</span></header>
  {detail?<section className="detail"><button className="back" onClick={()=>setDetail(null)}>← Back to catalog</button><div className="hero">{detail.title.poster_url&&<img src={detail.title.poster_url} alt=""/>}<div><span className="eyebrow">{detail.title.content_type} {detail.title.release_year||""}</span><h1>{detail.title.title}</h1><p>{detail.title.synopsis||"No description available."}</p></div></div>
@@ -23,5 +41,5 @@ export default function App(){
  <><section className="intro"><span className="eyebrow">DISCOVER YOUR NEXT WATCH</span><h1>Find your<br/><em>next favourite.</em></h1><p>Browse movies and series by category, season, episode and quality.</p></section><div className="search"><span>⌕</span><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="Search movies and series…"/></div>
  <div className="filters"><button className={!type?"active":""} onClick={()=>setType("")}>All</button><button className={type==="movie"?"active":""} onClick={()=>setType("movie")}>Movies</button><button className={type==="series"?"active":""} onClick={()=>setType("series")}>Series</button><select value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></div>
  <div className="catalog-head"><h2>Catalog</h2><span>{items.length} results</span></div>{error&&<p className="error">{error}</p>}{busy&&<p className="muted">Loading…</p>}<div className="grid">{items.map(item=><button className="card" key={item.id} onClick={()=>openTitle(item)}><div className="poster">{item.poster_url?<img src={item.poster_url} alt=""/>:<span>▶</span>}<small>{item.content_type}</small></div><div className="card-info"><b>{item.title}</b><small>{item.release_year||"Year unknown"} · {item.category||"Uncategorized"}</small></div></button>)}</div>{!items.length&&!busy&&<div className="empty">No titles found. Add catalog entries using the admin API.</div>}<div className="pagination"><button disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page}</span><button disabled={items.length<24} onClick={()=>setPage(p=>p+1)}>Next</button></div></>}
- {error&&detail&&<p className="error">{error}</p>}<footer>Only media and links you are authorized to distribute.</footer></main>;
+ {error&&detail&&<p className="error">{error}</p>}<section className="admin-sync"><button className="outline" disabled={syncing} onClick={syncCatalog}>{syncing?"Syncing catalog…":"Admin: Sync 7xmovies catalog"}</button>{syncStatus&&<small>{syncStatus}</small>}</section><footer>Only media and links you are authorized to distribute.</footer></main>;
 }
