@@ -82,7 +82,7 @@ async function api(req:Request,env:Env):Promise<Response>{
  if(p==="/api/send-links"&&req.method==="POST"){
   const user=await validateInitData(req.headers.get("x-telegram-init-data")||"",env.BOT_TOKEN||"");if(!user)return json({error:"Invalid Telegram session"},401);
   const b=await req.json() as {linkIds?:number[]};const ids=[...new Set((b.linkIds||[]).map(Number).filter(x=>Number.isInteger(x)&&x>0))].slice(0,10);if(!ids.length)return json({error:"Select at least one link"},400);
-  const marks=ids.map(()="?").join(",");const rows=await env.DB.prepare("SELECT l.quality,l.language,l.format,l.source_label,l.url,COALESCE(t.title,e.title,'Episode') title,e.episode_number,s.season_number FROM media_links l LEFT JOIN titles t ON t.id=l.title_id LEFT JOIN episodes e ON e.id=l.episode_id LEFT JOIN seasons s ON s.id=e.season_id WHERE l.id IN ("+marks+")").bind(...ids).all<any>();
+  const marks=ids.map(()=>"?").join(",");const rows=await env.DB.prepare("SELECT l.quality,l.language,l.format,l.source_label,l.url,COALESCE(t.title,e.title,'Episode') title,e.episode_number,s.season_number FROM media_links l LEFT JOIN titles t ON t.id=l.title_id LEFT JOIN episodes e ON e.id=l.episode_id LEFT JOIN seasons s ON s.id=e.season_id WHERE l.id IN ("+marks+")").bind(...ids).all<any>();
   if(!rows.results.length)return json({error:"No matching links found"},404);
   const message=rows.results.map((x:any)=>"🎬 "+x.title+(x.season_number?"\nSeason "+x.season_number+" · Episode "+x.episode_number:"")+"\n"+x.quality+" · "+x.language+" · "+x.format+"\n"+x.source_label+"\n"+x.url).join("\n\n");
   await tg(env,"sendMessage",{chat_id:user.userId,text:message,disable_web_page_preview:true});return json({ok:true,sent:rows.results.length});
