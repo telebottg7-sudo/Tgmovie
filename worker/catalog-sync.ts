@@ -17,7 +17,7 @@ export async function getImportPlan() {
 function episodeNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
   if (typeof value !== "string" || /batch|zip/i.test(value)) return null;
-  const match = value.match(/(?:episode|ep|e)\s*0*(\d+)/i) || value.match(/^\s*(\d+)\s*$/);
+  const match = value.match(/(?:episode|ep|e)[\s._-]*0*(\d+)/i) || value.match(/^\s*(\d+)\s*$/);
   return match ? Number(match[1]) : null;
 }
 
@@ -52,6 +52,7 @@ export async function importChunk(db: D1Database, category: FeedCategory, chunk:
         String((record.downloadLinks || []).find((x: any) => x?.audio)?.audio || "Unknown"),
         sourceId, category, Number(record.tmdbId) || null, Number(record.rating) || null));
     statements.push(db.prepare("DELETE FROM media_links WHERE title_id=(SELECT id FROM titles WHERE source_category=? AND source_id=?)").bind(category, sourceId));
+    statements.push(db.prepare("DELETE FROM seasons WHERE title_id=(SELECT id FROM titles WHERE source_category=? AND source_id=?)").bind(category, sourceId));
 
     const links = Array.isArray(record.downloadLinks) ? record.downloadLinks : [];
     const createdSeasons = new Set<number>();
