@@ -52,7 +52,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   if(p==="/api/admin/import-chunk"){
    const category=b.category,chunk=Number(b.chunk);
    if(!["hollywood","bollywood"].includes(category)||!Number.isInteger(chunk)||chunk<1)return json({error:"Valid category and positive chunk number required"},400);
-   try{return json({ok:true,...await importChunk(env.DB,category,chunk)});}
+   try{return json({ok:true,...await importChunk(env.DB,category as "hollywood" | "bollywood",chunk)});}
    catch(e){return json({error:e instanceof Error?e.message:"Catalog import failed"},502);}
   }
   if(p==="/api/admin/title"){
