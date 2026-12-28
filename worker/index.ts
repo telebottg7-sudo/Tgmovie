@@ -20,7 +20,7 @@ async function validateInitData(raw:string,token:string):Promise<User|null>{
  try{const u=JSON.parse(p.get("user")||"{}");return Number.isInteger(u.id)?{userId:u.id}:null;}catch{return null;}
 }
 async function tg(env:Env,method:string,body:unknown){if(!env.BOT_TOKEN)throw new Error("Bot is not configured");const r=await fetch("https://api.telegram.org/bot"+env.BOT_TOKEN+"/"+method,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const d=await r.json() as {ok:boolean;description?:string};if(!r.ok||!d.ok)throw new Error(d.description||"Telegram API error");return d;}
-async function admin(req:Request,env:Env){const u=await validateInitData(req.headers.get("x-telegram-init-data")||"",env.BOT_TOKEN||"");return !!u&&!!env.ADMIN_IDS?.split(",").map(x=>x.trim()).includes(String(u.userId));}
+async function admin(req:Request,env:Env):Promise<"invalid_session"|"not_admin"|"ok">{const u=await validateInitData(req.headers.get("x-telegram-init-data")||"",env.BOT_TOKEN||"");if(!u)return "invalid_session";return env.ADMIN_IDS?.split(",").map(x=>x.trim()).includes(String(u.userId))?"ok":"not_admin";}
 async function api(req:Request,env:Env):Promise<Response>{
  const u=new URL(req.url),p=u.pathname;
  if(req.method==="OPTIONS")return new Response(null,{headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-telegram-init-data"}});
@@ -43,7 +43,7 @@ async function api(req:Request,env:Env):Promise<Response>{
  const epMatch=p.match(/^\/api\/episodes\/(\d+)\/links$/);
  if(epMatch&&req.method==="GET"){const r=await env.DB.prepare("SELECT id,quality,language,format,source_label,url FROM media_links WHERE episode_id=? ORDER BY quality").bind(Number(epMatch[1])).all();return json({links:r.results});}
  if(p.startsWith("/api/admin/")&&req.method==="POST"){
-  if(!await admin(req,env))return json({error:"Admin access required. Open this Mini App from an authorized Telegram account."},403);
+  const access=await admin(req,env);if(access==="invalid_session")return json({error:"Telegram session could not be verified. Close the Mini App and reopen it using the bot \/start button."},401);if(access==="not_admin")return json({error:"This Telegram account is not listed as a Tgmovie admin."},403);
   const b=await req.json() as Record<string,any>;
   if(p==="/api/admin/import-plan"){
    try{return json({ok:true,categories:await getImportPlan(env.DB)});}
