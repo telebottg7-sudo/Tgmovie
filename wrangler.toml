@@ -15,4 +15,4 @@ database_id = "9373d763-8eee-4bd5-b9d9-e2d6c2a6b7eb"
 migrations_dir = "migrations"
 
 [vars]
-APP_URL = ""
+APP_URL = "https://tgmovie.ohonix.workers.dev"
