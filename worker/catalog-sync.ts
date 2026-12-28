@@ -3,13 +3,17 @@ const BASE = "https://raw.githubusercontent.com/7xmovies/database/main";
 const indexUrl = (category: FeedCategory) => `${BASE}/${category}-index.json`;
 const chunkUrl = (category: FeedCategory, chunk: number) => `${BASE}/${category}/chunk-${chunk}.json`;
 
-export async function getImportPlan() {
+export async function getImportPlan(db: D1Database) {
   const categories: Record<FeedCategory, number[]> = { hollywood: [], bollywood: [] };
+  const importedRows = await db.prepare("SELECT category,chunk FROM catalog_sync_state").all<{category:string;chunk:number}>();
+  const imported = new Set((importedRows.results || []).map((row) => `${row.category}:${row.chunk}`));
   for (const category of ["hollywood", "bollywood"] as FeedCategory[]) {
     const response = await fetch(indexUrl(category), { headers: { "accept": "application/json" } });
     if (!response.ok) throw new Error(`Unable to load ${category} index (${response.status})`);
     const index = await response.json() as Array<{ chunk?: number }>;
-    categories[category] = [...new Set(index.map((item) => Number(item.chunk)).filter((n) => Number.isInteger(n) && n > 0))].sort((a,b) => a-b);
+    const chunks = [...new Set(index.map((item) => Number(item.chunk)).filter((n) => Number.isInteger(n) && n > 0))].sort((a,b) => a-b);
+    const newest = chunks[chunks.length - 1];
+    categories[category] = chunks.filter((n) => !imported.has(`${category}:${n}`) || n === newest);
   }
   return categories;
 }
@@ -95,5 +99,6 @@ export async function importChunk(db: D1Database, category: FeedCategory, chunk:
   for (let i = 0; i < statements.length; i += 80) {
     await db.batch(statements.slice(i, i + 80));
   }
+  await db.prepare("INSERT INTO catalog_sync_state(category,chunk,imported_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(category,chunk) DO UPDATE SET imported_at=CURRENT_TIMESTAMP").bind(category, chunk).run();
   return { category, chunk, imported, linksImported };
 }
