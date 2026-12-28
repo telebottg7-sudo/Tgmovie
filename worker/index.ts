@@ -1,4 +1,5 @@
 import { getImportPlan, importChunk } from "./catalog-sync";
+import { unifiedApi } from "./unified-api";
 
 interface Env {
   DB: D1Database; ASSETS: Fetcher; BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string;
@@ -25,9 +26,10 @@ async function api(req:Request,env:Env):Promise<Response>{
  const u=new URL(req.url),p=u.pathname;
  if(req.method==="OPTIONS")return new Response(null,{headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-telegram-init-data"}});
  if(p==="/api/health")return json({ok:true,service:"tgmovie"});
+ if(["/api/unified","/api/v1/unified","/api/v1/media","/api/v1/search","/api/v1"].includes(p))return unifiedApi(req,env.DB);
  if(p==="/api/titles"&&req.method==="GET"){
   const q=(u.searchParams.get("q")||"").trim().slice(0,100),type=u.searchParams.get("type")||"",cat=u.searchParams.get("category")||"",page=Math.max(1,Number(u.searchParams.get("page")||1));
-  const rows=await env.DB.prepare("SELECT id,slug,title,synopsis,poster_url,release_year,content_type,category,language FROM titles WHERE (?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='' OR content_type=?) AND (?='' OR category=?) ORDER BY created_at DESC LIMIT 24 OFFSET ?").bind(q,q,q,type,type,cat,cat,(page-1)*24).all();
+  const rows=await env.DB.prepare("SELECT id,slug,title,synopsis,poster_url,release_year,content_type,category,language,rating FROM titles WHERE (?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='' OR content_type=?) AND (?='' OR category=?) ORDER BY created_at DESC LIMIT 24 OFFSET ?").bind(q,q,q,type,type,cat,cat,(page-1)*24).all();
   const cats=await env.DB.prepare("SELECT DISTINCT category FROM titles WHERE category IS NOT NULL AND category<>'' ORDER BY category").all();
   return json({items:rows.results,categories:cats.results,page,limit:24});
  }
@@ -43,7 +45,7 @@ async function api(req:Request,env:Env):Promise<Response>{
  const epMatch=p.match(/^\/api\/episodes\/(\d+)\/links$/);
  if(epMatch&&req.method==="GET"){const r=await env.DB.prepare("SELECT id,quality,language,format,source_label,url FROM media_links WHERE episode_id=? ORDER BY quality").bind(Number(epMatch[1])).all();return json({links:r.results});}
  if(p.startsWith("/api/admin/")&&req.method==="POST"){
-  const access=await admin(req,env);if(access==="invalid_session")return json({error:"Telegram session could not be verified. Close the Mini App and reopen it using the bot \/start button."},401);if(access==="not_admin")return json({error:"This Telegram account is not listed as a Tgmovie admin."},403);
+  const access=await admin(req,env);if(access==="invalid_session")return json({error:"Telegram session could not be verified. Close the Mini App and reopen it using the bot /start button."},401);if(access==="not_admin")return json({error:"This Telegram account is not listed as a Tgmovie admin."},403);
   const b=await req.json() as Record<string,any>;
   if(p==="/api/admin/import-plan"){
    try{return json({ok:true,categories:await getImportPlan(env.DB)});}
@@ -52,7 +54,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   if(p==="/api/admin/import-chunk"){
    const category=b.category,chunk=Number(b.chunk);
    if(!["hollywood","bollywood"].includes(category)||!Number.isInteger(chunk)||chunk<1)return json({error:"Valid category and positive chunk number required"},400);
-   try{return json({ok:true,...await importChunk(env.DB,category as "hollywood" | "bollywood",chunk)});}
+   try{return json({ok:true,...await importChunk(env.DB,category as "hollywood"|"bollywood",chunk)});}
    catch(e){return json({error:e instanceof Error?e.message:"Catalog import failed"},502);}
   }
   if(p==="/api/admin/title"){
@@ -73,13 +75,14 @@ async function api(req:Request,env:Env):Promise<Response>{
   if(p==="/api/admin/link"){
    const tid=Number(b.title_id)||null,eid=Number(b.episode_id)||null;if((!tid&&!eid)||(tid&&eid))return json({error:"Provide exactly one of title_id or episode_id"},400);
    try{const x=new URL(String(b.url));if(x.protocol!=="https:")throw new Error();}catch{return json({error:"A valid HTTPS link is required"},400);}
-   let parentTitleId=tid;if(eid){const parent=await env.DB.prepare("SELECT s.title_id FROM episodes e JOIN seasons s ON s.id=e.season_id WHERE e.id=?").bind(eid).first<{title_id:number}>();if(!parent)return json({error:"Episode not found"},404);parentTitleId=parent.title_id;}const r=await env.DB.prepare("INSERT INTO media_links(title_id,episode_id,quality,language,format,source_label,url) VALUES(?,?,?,?,?,?,?)").bind(parentTitleId,eid,String(b.quality||"720p"),String(b.language||"Unknown"),String(b.format||"Unknown"),String(b.source_label||"Source"),String(b.url)).run();return json({ok:true,id:r.meta.last_row_id},201);
+   let parentTitleId=tid;if(eid){const parent=await env.DB.prepare("SELECT s.title_id FROM episodes e JOIN seasons s ON s.id=e.season_id WHERE e.id=?").bind(eid).first<{title_id:number}>();if(!parent)return json({error:"Episode not found"},404);parentTitleId=parent.title_id;}
+   const r=await env.DB.prepare("INSERT INTO media_links(title_id,episode_id,quality,language,format,source_label,url) VALUES(?,?,?,?,?,?,?)").bind(parentTitleId,eid,String(b.quality||"720p"),String(b.language||"Unknown"),String(b.format||"Unknown"),String(b.source_label||"Source"),String(b.url)).run();return json({ok:true,id:r.meta.last_row_id},201);
   }
  }
  if(p==="/api/send-links"&&req.method==="POST"){
   const user=await validateInitData(req.headers.get("x-telegram-init-data")||"",env.BOT_TOKEN||"");if(!user)return json({error:"Invalid Telegram session"},401);
   const b=await req.json() as {linkIds?:number[]};const ids=[...new Set((b.linkIds||[]).map(Number).filter(x=>Number.isInteger(x)&&x>0))].slice(0,10);if(!ids.length)return json({error:"Select at least one link"},400);
-  const marks=ids.map(()=>"?").join(",");const rows=await env.DB.prepare("SELECT l.quality,l.language,l.format,l.source_label,l.url,COALESCE(t.title,e.title,'Episode') title,e.episode_number,s.season_number FROM media_links l LEFT JOIN titles t ON t.id=l.title_id LEFT JOIN episodes e ON e.id=l.episode_id LEFT JOIN seasons s ON s.id=e.season_id WHERE l.id IN ("+marks+")").bind(...ids).all<any>();
+  const marks=ids.map(()="?").join(",");const rows=await env.DB.prepare("SELECT l.quality,l.language,l.format,l.source_label,l.url,COALESCE(t.title,e.title,'Episode') title,e.episode_number,s.season_number FROM media_links l LEFT JOIN titles t ON t.id=l.title_id LEFT JOIN episodes e ON e.id=l.episode_id LEFT JOIN seasons s ON s.id=e.season_id WHERE l.id IN ("+marks+")").bind(...ids).all<any>();
   if(!rows.results.length)return json({error:"No matching links found"},404);
   const message=rows.results.map((x:any)=>"🎬 "+x.title+(x.season_number?"\nSeason "+x.season_number+" · Episode "+x.episode_number:"")+"\n"+x.quality+" · "+x.language+" · "+x.format+"\n"+x.source_label+"\n"+x.url).join("\n\n");
   await tg(env,"sendMessage",{chat_id:user.userId,text:message,disable_web_page_preview:true});return json({ok:true,sent:rows.results.length});
@@ -91,18 +94,38 @@ async function runBotCatalogSync(env:Env,chatId:number){
   const plan=await getImportPlan(env.DB);
   const jobs=(["hollywood","bollywood"] as const).flatMap(category=>plan[category].map(chunk=>({category,chunk})));
   if(!jobs.length){await tg(env,"sendMessage",{chat_id:chatId,text:"✅ Tgmovie catalog is already up to date."});return;}
-  await tg(env,"sendMessage",{chat_id:chatId,text:`🔄 Catalog sync started. ${jobs.length} chunks queued. I'll send the result when it finishes.`});
+  await tg(env,"sendMessage",{chat_id:chatId,text:"🔄 Catalog sync started. "+jobs.length+" chunks queued. I'll send the result when it finishes."});
   let titles=0,links=0,done=0,failed=0;
   for(const job of jobs){
    try{const result=await importChunk(env.DB,job.category,job.chunk);titles+=result.imported;links+=result.linksImported;done++;}
-   catch(error){failed++;await tg(env,"sendMessage",{chat_id:chatId,text:`⚠️ Failed ${job.category} chunk ${job.chunk}: ${error instanceof Error?error.message:"Unknown error"}`});}
+   catch(error){failed++;await tg(env,"sendMessage",{chat_id:chatId,text:"⚠️ Failed "+job.category+" chunk "+job.chunk+": "+(error instanceof Error?error.message:"Unknown error")});}
   }
-  await tg(env,"sendMessage",{chat_id:chatId,text:`🏁 Catalog sync finished.\nChunks: ${done}/${jobs.length} successful\nTitles processed: ${titles}\nLinks imported: ${links}\nFailed chunks: ${failed}`});
+  await tg(env,"sendMessage",{chat_id:chatId,text:"🏁 Catalog sync finished.\nChunks: "+done+"/"+jobs.length+" successful\nTitles processed: "+titles+"\nLinks imported: "+links+"\nFailed chunks: "+failed});
  }catch(error){await tg(env,"sendMessage",{chat_id:chatId,text:"❌ Catalog sync could not start: "+(error instanceof Error?error.message:"Unknown error")});}
 }
-export default {async fetch(req:Request,env:Env,ctx:ExecutionContext):Promise<Response>{const u=new URL(req.url);try{if(u.pathname==="/telegram/setup"&&req.method==="GET"){if(!env.BOT_TOKEN||!env.TELEGRAM_WEBHOOK_SECRET)return json({ok:false,error:"Bot configuration is incomplete"},503);const webhookUrl=new URL("/telegram/webhook",env.APP_URL||u.origin).toString();const info=await tg(env,"getWebhookInfo",{});const current=(info as any).result||{};if(current.url!==webhookUrl){await tg(env,"setWebhook",{url:webhookUrl,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:["message"],drop_pending_updates:false});}const verified=await tg(env,"getWebhookInfo",{});const state=(verified as any).result||{};return json({ok:state.url===webhookUrl,configured:state.url===webhookUrl,pending_update_count:Number(state.pending_update_count||0),last_error_date:state.last_error_date||null,last_error_message:state.last_error_message||null});}if(u.pathname.startsWith("/api/"))return await api(req,env);if(u.pathname==="/telegram/webhook"&&req.method==="POST"){if(!env.TELEGRAM_WEBHOOK_SECRET||req.headers.get("X-Telegram-Bot-Api-Secret-Token")!==env.TELEGRAM_WEBHOOK_SECRET)return new Response("Unauthorized",{status:401});const update=await req.json() as any,m=update.message;if(m?.text?.startsWith("/start"))await tg(env,"sendMessage",{chat_id:m.chat.id,text:"Welcome to Tgmovie. Browse your catalog below.",reply_markup:{inline_keyboard:[[{text:"Open catalog",web_app:{url:env.APP_URL||u.origin}}]]}});else if(m?.text?.split(/\s+/)[0].split("@")[0]==="/sync"){
- const senderId=String(m.from?.id||"");
- const admins=(env.ADMIN_IDS||"").split(",").map(x=>x.trim()).filter(Boolean);
- if(!admins.includes(senderId))await tg(env,"sendMessage",{chat_id:m.chat.id,text:"⛔ You are not authorized to sync the catalog."});
- else{await tg(env,"sendMessage",{chat_id:m.chat.id,text:"✅ Admin verified. Preparing catalog sync…"});ctx.waitUntil(runBotCatalogSync(env,m.chat.id));}
- }else if(m?.text?.startsWith("/search"))await tg(env,"sendMessage",{chat_id:m.chat.id,text:"Open Tgmovie and search the catalog."});return json({ok:true});}return env.ASSETS.fetch(req);}catch(e){return json({error:e instanceof Error?e.message:"Internal error"},500);}}};
+export default {async fetch(req:Request,env:Env,ctx:ExecutionContext):Promise<Response>{
+ const u=new URL(req.url);
+ try{
+  if(u.pathname==="/telegram/setup"&&req.method==="GET"){
+   if(!env.BOT_TOKEN||!env.TELEGRAM_WEBHOOK_SECRET)return json({ok:false,error:"Bot configuration is incomplete"},503);
+   const webhookUrl=new URL("/telegram/webhook",env.APP_URL||u.origin).toString();
+   const info=await tg(env,"getWebhookInfo",{});const current=(info as any).result||{};
+   if(current.url!==webhookUrl)await tg(env,"setWebhook",{url:webhookUrl,secret_token:env.TELEGRAM_WEBHOOK_SECRET,allowed_updates:["message"],drop_pending_updates:false});
+   const verified=await tg(env,"getWebhookInfo",{});const state=(verified as any).result||{};
+   return json({ok:state.url===webhookUrl,configured:state.url===webhookUrl,pending_update_count:Number(state.pending_update_count||0),last_error_date:state.last_error_date||null,last_error_message:state.last_error_message||null});
+  }
+  if(u.pathname.startsWith("/api/"))return await api(req,env);
+  if(u.pathname==="/telegram/webhook"&&req.method==="POST"){
+   if(!env.TELEGRAM_WEBHOOK_SECRET||req.headers.get("X-Telegram-Bot-Api-Secret-Token")!==env.TELEGRAM_WEBHOOK_SECRET)return new Response("Unauthorized",{status:401});
+   const update=await req.json() as any,m=update.message;
+   if(m?.text?.startsWith("/start"))await tg(env,"sendMessage",{chat_id:m.chat.id,text:"Welcome to Tgmovie. Browse your catalog below.",reply_markup:{inline_keyboard:[[{text:"Open catalog",web_app:{url:env.APP_URL||u.origin}}]]}});
+   else if(m?.text?.split(/\s+/)[0].split("@")[0]==="/sync"){
+    const senderId=String(m.from?.id||"");const admins=(env.ADMIN_IDS||"").split(",").map(x=>x.trim()).filter(Boolean);
+    if(!admins.includes(senderId))await tg(env,"sendMessage",{chat_id:m.chat.id,text:"⛔ You are not authorized to sync the catalog."});
+    else{await tg(env,"sendMessage",{chat_id:m.chat.id,text:"✅ Admin verified. Preparing catalog sync…"});ctx.waitUntil(runBotCatalogSync(env,m.chat.id));}
+   }else if(m?.text?.startsWith("/search"))await tg(env,"sendMessage",{chat_id:m.chat.id,text:"Open Tgmovie and search the catalog."});
+   return json({ok:true});
+  }
+  return env.ASSETS.fetch(req);
+ }catch(error){return json({error:error instanceof Error?error.message:"Internal error"},500);}
+}};
