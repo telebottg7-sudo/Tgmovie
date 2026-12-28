@@ -1,6 +1,6 @@
 interface Env {
   DB: D1Database; ASSETS: Fetcher; BOT_TOKEN?: string; TELEGRAM_WEBHOOK_SECRET?: string;
-  ADMIN_TOKEN?: string; ADMIN_IDS?: string; APP_URL?: string;
+  ADMIN_IDS?: string; APP_URL?: string;
 }
 type User = { userId:number };
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
