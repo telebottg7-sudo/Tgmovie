@@ -61,7 +61,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   if(p==="/api/admin/link"){
    const tid=Number(b.title_id)||null,eid=Number(b.episode_id)||null;if((!tid&&!eid)||(tid&&eid))return json({error:"Provide exactly one of title_id or episode_id"},400);
    try{const x=new URL(String(b.url));if(x.protocol!=="https:")throw new Error();}catch{return json({error:"A valid HTTPS link is required"},400);}
-   const r=await env.DB.prepare("INSERT INTO media_links(title_id,episode_id,quality,language,format,source_label,url) VALUES(?,?,?,?,?,?,?)").bind(tid,eid,String(b.quality||"720p"),String(b.language||"Unknown"),String(b.format||"Unknown"),String(b.source_label||"Source"),String(b.url)).run();return json({ok:true,id:r.meta.last_row_id},201);
+   let parentTitleId=tid;if(eid){const parent=await env.DB.prepare("SELECT s.title_id FROM episodes e JOIN seasons s ON s.id=e.season_id WHERE e.id=?").bind(eid).first<{title_id:number}>();if(!parent)return json({error:"Episode not found"},404);parentTitleId=parent.title_id;}const r=await env.DB.prepare("INSERT INTO media_links(title_id,episode_id,quality,language,format,source_label,url) VALUES(?,?,?,?,?,?,?)").bind(parentTitleId,eid,String(b.quality||"720p"),String(b.language||"Unknown"),String(b.format||"Unknown"),String(b.source_label||"Source"),String(b.url)).run();return json({ok:true,id:r.meta.last_row_id},201);
   }
  }
  if(p==="/api/send-links"&&req.method==="POST"){
