@@ -1,6 +1,6 @@
 # Tgmovie
 
-Telegram Mini App and bot for browsing a catalog of media you own or are authorized to distribute. Browse movies and series, explore seasons and episodes, select quality/language variants, and send selected links to the Telegram chat.
+A Telegram Mini App and bot for browsing a catalog of movies and series you own or are authorized to distribute. Built for Cloudflare's free tier.
 
 ## Stack
 - React + TypeScript + Vite
@@ -8,51 +8,79 @@ Telegram Mini App and bot for browsing a catalog of media you own or are authori
 - Cloudflare D1
 - Telegram Bot API webhook and signed Mini App authentication
 
+## Features
+- Search and browse movies and series
+- Filter by content type and catalog source
+- Movie and series detail pages, including seasons and episodes
+- Quality/language link selection and sending links to Telegram
+- Device-local watchlist, recently opened history, and light/dark theme
+- Manual catalog sync through the Telegram admin `/sync` command
+- Public unified JSON API for authorized catalog records
+
 ## Local development
 Requirements: Node.js 20+ and npm.
+
 ```bash
 npm install
 npm run dev
+npm run typecheck
+npm run build
 ```
-Run the Worker locally with Wrangler and configure local secrets in an untracked `.dev.vars` file.
+
+Run the Worker locally with Wrangler and configure local secrets in an untracked `.dev.vars` file. See `.dev.vars.example`.
 
 ## Cloudflare free-tier deployment
 1. Create a Cloudflare D1 database named `tgmovie-db`.
 2. Put its database ID in `wrangler.toml`.
-3. Apply the existing schema: `npx wrangler d1 migrations apply tgmovie-db --remote`.
-4. Set `BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` using `npx wrangler secret put`.
-5. Set `ADMIN_IDS` to comma-separated Telegram numeric user IDs in Worker variables. These IDs are authorized to manage the catalog.
+3. Apply migrations: `npx wrangler d1 migrations apply tgmovie-db --remote`.
+4. Set `BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` as Worker secrets.
+5. Set `ADMIN_IDS` as a comma-separated list of Telegram numeric user IDs.
 6. Set `APP_URL` to the deployed HTTPS Worker URL.
 7. Run `npm run build && npx wrangler deploy`.
 8. Register `https://YOUR_WORKER_HOST/telegram/webhook` with Telegram `setWebhook`, passing the same webhook secret as `secret_token`.
-9. Configure the bot's Mini App URL in BotFather.
+9. Configure the Mini App URL in BotFather.
 
-This project does not require R2, paid Workers, paid databases, or paid add-ons. Stay on Cloudflare's free plan; monitor quotas and do not enable paid fallbacks. Free-plan quotas and terms can change.
+No R2, paid Workers, paid databases, or paid add-ons are required. Stay on Cloudflare's free plan and monitor quotas and terms.
 
 ## Catalog API
-- `GET /api/titles?q=&type=&category=&page=` — search/filter/paginate titles.
-- `GET /api/titles/:id` — title details, seasons, and episodes.
-- `GET /api/episodes/:id/links` — episode quality/language variants.
-- `POST /api/send-links` — send up to 10 selected link records to the signed-in user's Telegram chat.
 
-## Admin API
-All admin routes require valid Telegram Mini App `initData` and a matching ID in `ADMIN_IDS`. Send `x-telegram-init-data` with each request.
-- `POST /api/admin/title` — create a movie or series.
-- `POST /api/admin/season` — add a season using `title_id` and `season_number`.
-- `POST /api/admin/episode` — add an episode using `season_id` and `episode_number`.
-- `POST /api/admin/link` — add a link using exactly one of `title_id` or `episode_id`, plus quality, language, format, source label, and HTTPS URL.
+### Existing Mini App endpoints
+- `GET /api/titles?q=&type=&category=&page=` — search, filter and paginate titles.
+- `GET /api/titles/:id` — title details, seasons and episodes.
+- `GET /api/episodes/:id/links` — episode link variants.
+- `POST /api/send-links` — send up to 10 selected link records to the signed-in Telegram chat.
 
-## 7xmovies JSON catalog connector
+### Unified public API
+All endpoints return JSON and support cross-origin GET requests.
 
-The Telegram admin Mini App includes **Admin: Sync 7xmovies catalog**. Open Tgmovie from the authorized Telegram admin account and run the sync to import the public JSON index/chunk feed into D1. The connector imports the Hollywood and Bollywood indexes, then processes each referenced chunk, preserving title metadata, posters, quality, audio language, server labels, and available season/episode information. The 18+ XPrimeHub feed is intentionally excluded.
+- `GET /api/unified?q=&source=&type=&page=&limit=`
+- `GET /api/v1/unified?q=&source=&type=&page=&limit=`
+- `GET /api/v1/media?q=&source=&type=&page=&limit=`
+- `GET /api/v1/search?q=&source=&type=&page=&limit=`
+- `GET /api/v1?id=TITLE_ID`
 
-The sync is chunk-based so it does not try to download the entire database in one Worker request. The first sync imports all indexed chunks. Later syncs import newly published chunks and refresh the newest chunk in each category, avoiding repeated writes across the full catalog. Re-running a chunk updates its title metadata and replaces that title's imported link rows rather than creating duplicate source records. Source identity is stored separately from Tgmovie's own slug and numeric database IDs.
+Parameters:
+- `q` or `query`: title search (max 100 characters).
+- `source`: `all`, `hollywood`, or `bollywood`.
+- `type`: `movie` or `series`.
+- `page`: page number, starting at 1.
+- `limit`: results per page, capped at 50.
+- `id`: numeric Tgmovie title ID to retrieve full details and authorized link records.
 
-The source connector reads the published JSON files from the 7xmovies database repository; it does not run the source repository's scraper or resolve protected download pages. Only connect and redistribute records/URLs for which you have the necessary rights and authorization.
+Search responses include `results`, `total`, `totalPages`, `hasMore`, `page`, `limit`, and catalog category counts. Detail responses include title metadata, links, seasons, and episodes. The API returns stored catalog records; it does not scrape third-party sites or resolve protected pages.
 
 ## Telegram commands
-- `/start` — replies with an Open catalog button.
-- `/search` — directs users to the Mini App search.
+- `/start` — opens the catalog Mini App.
+- `/search` — directs users to catalog search.
+- `/sync` — admin-only manual catalog import; reports progress and totals in Telegram.
 
-## Security and content policy
-Never commit bot tokens or webhook secrets. Telegram Mini App identity is verified server-side using Telegram's HMAC signature and auth timestamp. Only add media and links you own, are licensed to distribute, public domain, or otherwise authorized to share. Tgmovie does not scrape third-party streaming sites, bypass access controls, or resolve protected download pages.
+## 7xmovies JSON catalog connector
+The connector imports the public Hollywood and Bollywood index/chunk feeds into D1. It intentionally excludes the 18+ XPrimeHub feed. Sync is manual through the Telegram admin command, not automatic and not controlled by the Mini App. The importer preserves source identity, metadata, posters, quality, language, server labels, and available season/episode information.
+
+Only import or redistribute media and URLs for which you have the necessary rights and authorization. Tgmovie does not scrape third-party streaming sites, bypass access controls, or resolve protected download pages.
+
+## Security
+- Never commit bot tokens or webhook secrets.
+- Telegram Mini App identity is verified server-side using Telegram's HMAC signature and auth timestamp.
+- Admin routes require a valid Telegram session and an ID in `ADMIN_IDS`.
+- Public API responses contain only catalog records already stored in D1.
