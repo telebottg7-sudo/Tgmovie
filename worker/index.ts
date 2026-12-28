@@ -8,8 +8,8 @@ const slug=(s:string)=>s.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace
 async function validateInitData(raw:string,token:string):Promise<User|null>{
  if(!raw||!token)return null;const p=new URLSearchParams(raw),hash=p.get("hash");if(!hash)return null;p.delete("hash");
  const check=[...p.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+"="+v).join("\n"),enc=new TextEncoder();
- const k0=await crypto.subtle.importKey("raw",enc.encode("WebAppData"),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
- const secret=await crypto.subtle.sign("HMAC",k0,enc.encode(token));
+ const k0=await crypto.subtle.importKey("raw",enc.encode(token),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const secret=await crypto.subtle.sign("HMAC",k0,enc.encode("WebAppData"));
  const k1=await crypto.subtle.importKey("raw",secret,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  const sig=new Uint8Array(await crypto.subtle.sign("HMAC",k1,enc.encode(check)));
  const expected=[...sig].map(x=>x.toString(16).padStart(2,"0")).join("");
