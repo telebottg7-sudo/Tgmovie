@@ -44,6 +44,7 @@ export async function importChunk(db: D1Database, category: FeedCategory, chunk:
     const poster = typeof record.poster === "string" && record.poster.startsWith("https://") ? record.poster : null;
     const synopsis = String(record.overview || record.synopsis || "").slice(0, 5000);
     const categoryName = category === "hollywood" ? "Hollywood" : "Bollywood";
+    const links = Array.isArray(record.downloadLinks) ? record.downloadLinks : [];
     statements.push(db.prepare(`INSERT INTO titles
       (slug,title,original_title,synopsis,poster_url,release_year,content_type,category,language,source_id,source_category,tmdb_id,rating)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -53,12 +54,11 @@ export async function importChunk(db: D1Database, category: FeedCategory, chunk:
       category=excluded.category, language=excluded.language, tmdb_id=excluded.tmdb_id, rating=excluded.rating`)
       .bind(`${category}-${sourceId}`, title, title, synopsis, poster, Number.isFinite(year) ? year : null,
         isSeries ? "series" : "movie", categoryName,
-        String((record.downloadLinks || []).find((x: any) => x?.audio)?.audio || "Unknown"),
+        String(links.find((x: any) => x?.audio)?.audio || "Unknown"),
         sourceId, category, Number(record.tmdbId) || null, Number(record.rating) || null));
     statements.push(db.prepare("DELETE FROM media_links WHERE title_id=(SELECT id FROM titles WHERE source_category=? AND source_id=?)").bind(category, sourceId));
     statements.push(db.prepare("DELETE FROM seasons WHERE title_id=(SELECT id FROM titles WHERE source_category=? AND source_id=?)").bind(category, sourceId));
 
-    const links = Array.isArray(record.downloadLinks) ? record.downloadLinks : [];
     const createdSeasons = new Set<number>();
     for (const link of links) {
       if (!link || typeof link.url !== "string") continue;
