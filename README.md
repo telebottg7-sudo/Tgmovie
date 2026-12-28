@@ -42,6 +42,14 @@ All admin routes require valid Telegram Mini App `initData` and a matching ID in
 - `POST /api/admin/episode` — add an episode using `season_id` and `episode_number`.
 - `POST /api/admin/link` — add a link using exactly one of `title_id` or `episode_id`, plus quality, language, format, source label, and HTTPS URL.
 
+## 7xmovies JSON catalog connector
+
+The Telegram admin Mini App includes **Admin: Sync 7xmovies catalog**. Open Tgmovie from the authorized Telegram admin account and run the sync to import the public JSON index/chunk feed into D1. The connector imports the Hollywood and Bollywood indexes, then processes each referenced chunk, preserving title metadata, posters, quality, audio language, server labels, and available season/episode information. The 18+ XPrimeHub feed is intentionally excluded.
+
+The sync is chunk-based so it does not try to download the entire database in one Worker request. Re-running a chunk updates its title metadata and replaces that title's imported link rows rather than creating duplicate source records. Source identity is stored separately from Tgmovie's own slug and numeric database IDs.
+
+The source connector reads the published JSON files from the 7xmovies database repository; it does not run the source repository's scraper or resolve protected download pages. Only connect and redistribute records/URLs for which you have the necessary rights and authorization.
+
 ## Telegram commands
 - `/start` — replies with an Open catalog button.
 - `/search` — directs users to the Mini App search.
