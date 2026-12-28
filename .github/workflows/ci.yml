@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -27,3 +29,17 @@ jobs:
             dist/
             worker-build/
           retention-days: 1
+      - name: Publish deployment files branch
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p /tmp/tgmovie-deploy
+          cp -R dist worker-build /tmp/tgmovie-deploy/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan cloudflare-deploy
+          git rm -rf . || true
+          cp -R /tmp/tgmovie-deploy/dist .
+          cp -R /tmp/tgmovie-deploy/worker-build .
+          git add dist worker-build
+          git commit -m "Publish Cloudflare deployment bundle"
+          git push --force origin HEAD:cloudflare-deploy
