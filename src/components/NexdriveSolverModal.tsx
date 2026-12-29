@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Link2, Download, Copy, Check, ExternalLink, Loader2, Zap, Film, Layers, Code } from 'lucide-react';
+import { X, Link2, Download, Copy, Check, ExternalLink, Loader2, Zap, Film, Code } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface Mirror {
@@ -46,7 +46,7 @@ export const NexdriveSolverModal: React.FC<NexdriveSolverModalProps> = ({ isOpen
   const handleSolve = async (targetUrl?: string) => {
     const inputToUse = (targetUrl || url).trim();
     if (!inputToUse) {
-      toast.error('Please enter a Nexdrive or FastDL URL');
+      toast.error('Please enter a Nexdrive URL');
       return;
     }
 
@@ -55,7 +55,7 @@ export const NexdriveSolverModal: React.FC<NexdriveSolverModalProps> = ({ isOpen
 
     try {
       const res = await fetch(`/api/nexdrive/solve?url=${encodeURIComponent(inputToUse)}&deep=true`);
-      const data = await res.json();
+      const data = await res.json() as SolveResponse;
 
       if (data.success) {
         setResult(data);
@@ -103,7 +103,7 @@ export const NexdriveSolverModal: React.FC<NexdriveSolverModalProps> = ({ isOpen
                 </span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Bypass ad-pages & extract direct Google CDN mirrors
+                Resolve Nexdrive links and inspect available mirrors
               </p>
             </div>
           </div>
@@ -120,7 +120,7 @@ export const NexdriveSolverModal: React.FC<NexdriveSolverModalProps> = ({ isOpen
           {/* Input Form */}
           <div className="space-y-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Paste Nexdrive or FastDL Link
+              Paste Nexdrive Link
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
@@ -129,7 +129,7 @@ export const NexdriveSolverModal: React.FC<NexdriveSolverModalProps> = ({ isOpen
                   type="url"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://nexdrive.beer/genxfm..."
+                  placeholder="https://nexdrive.beer/..."
                   className="w-full pl-10 pr-4 py-3 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all font-mono"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleSolve();
