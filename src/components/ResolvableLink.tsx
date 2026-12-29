@@ -23,7 +23,7 @@ export function ResolvableLink({ link }: { link: DownloadLink }) {
   const [expanded, setExpanded] = useState(false);
   const label = providerLabel(link);
   const isNexdrive = useMemo(() => {
-    try { const u = new URL(link.url); return u.protocol === 'https:' && /^nexdrive\\.(beer|fit|click)$/i.test(u.hostname); }
+    try { const u = new URL(link.url); return u.protocol === 'https:' && /^nexdrive\.(beer|fit|click)$/i.test(u.hostname); }
     catch { return false; }
   }, [link.url]);
 
