@@ -7,7 +7,7 @@ A Telegram Mini App and bot-powered movie/series catalogue built for Cloudflare 
 - Pirate69-inspired responsive catalogue interface.
 - Hollywood and Bollywood catalogues.
 - Search, pagination, random discovery, watchlist and recent history.
-- Movie and series detail pages with grouped source links.
+- Movie and series detail pages with grouped source links, provider-aware link cards and season/episode metadata.\n- Standalone Nexdrive solver with episode/mirror results and direct-download links when supplied by the resolver.\n- API reference and live search tester.
 - Telegram bot entry point and Mini App launch.
 - Admin-only `/sync` command to import catalogue metadata from the configured GitHub database into Cloudflare D1.
 - Cloudflare Worker API and static frontend served from one deployment.
