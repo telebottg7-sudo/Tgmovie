@@ -7,7 +7,8 @@ interface Env {
 }
 type User = { userId:number };
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
-const slug=(s:string)=>s.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80);\nconst stringArray=(raw:unknown):string[]=>{try{const value=JSON.parse(String(raw||"[]"));return Array.isArray(value)?value.filter((x):x is string=>typeof x==="string"):[];}catch{return [];}};
+const slug=(s:string)=>s.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80);
+const stringArray=(raw:unknown):string[]=>{try{const value=JSON.parse(String(raw||"[]"));return Array.isArray(value)?value.filter((x):x is string=>typeof x==="string"):[];}catch{return [];}};
 async function validateInitData(raw:string,token:string):Promise<User|null>{
  if(!raw||!token)return null;const p=new URLSearchParams(raw),hash=p.get("hash");if(!hash)return null;p.delete("hash");
  const check=[...p.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+"="+v).join("\n"),enc=new TextEncoder();
