@@ -7,7 +7,7 @@ interface Env {
 }
 type User = { userId:number };
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
-const slug=(s:string)=>s.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80);
+const slug=(s:string)=>s.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80);\nconst stringArray=(raw:unknown):string[]=>{try{const value=JSON.parse(String(raw||"[]"));return Array.isArray(value)?value.filter((x):x is string=>typeof x==="string"):[];}catch{return [];}};
 async function validateInitData(raw:string,token:string):Promise<User|null>{
  if(!raw||!token)return null;const p=new URLSearchParams(raw),hash=p.get("hash");if(!hash)return null;p.delete("hash");
  const check=[...p.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+"="+v).join("\n"),enc=new TextEncoder();
@@ -70,17 +70,17 @@ async function api(req:Request,env:Env):Promise<Response>{
   const q=(u.searchParams.get("q")||"").trim().slice(0,100),source=(u.searchParams.get("source")||"hollywood").toLowerCase();
   const category=source==="vegamovies"?"hollywood":source==="rogmovies"?"bollywood":source;
   if(!["hollywood","bollywood"].includes(category))return json({error:"This Tgmovie build supports Hollywood and Bollywood sources only."},400);
-  const rows=await env.DB.prepare("SELECT source_id AS id,title,poster_url AS poster,release_year AS year,content_type AS mediaType,rating FROM titles WHERE source_category=? AND (?='' OR title LIKE '%'||?||'%' OR source_id LIKE '%'||?||'%') ORDER BY created_at DESC LIMIT 200").bind(category,q,q,q).all<any>();
+  const rows=await env.DB.prepare("SELECT source_id AS id,title,poster_url AS poster,release_year AS year,content_type AS mediaType,rating,quality,imdb_id AS imdbId FROM titles WHERE source_category=? AND (?='' OR title LIKE '%'||?||'%' OR source_id LIKE '%'||?||'%') ORDER BY created_at DESC LIMIT 200").bind(category,q,q,q).all<any>();
   return json({results:(rows.results||[]).map((x:any)=>({...x,thumbnail:x.poster||""})),total:(rows.results||[]).length});
  }
  const jsonMovie=p.startsWith("/api/json/movie/")?p.slice("/api/json/movie/".length):"";
  if(jsonMovie&&req.method==="GET"){
   const source=(u.searchParams.get("source")||"hollywood").toLowerCase(),category=source==="vegamovies"?"hollywood":source==="rogmovies"?"bollywood":source;
   if(!["hollywood","bollywood"].includes(category))return json({error:"This Tgmovie build supports Hollywood and Bollywood sources only."},400);
-  let sourceId="";try{sourceId=decodeURIComponent(jsonMovie);}catch{return json({error:"Invalid movie id."},400);}const title=await env.DB.prepare("SELECT id,source_id,title,poster_url,release_year,content_type,synopsis,tmdb_id,rating FROM titles WHERE source_category=? AND source_id=?").bind(category,sourceId).first<any>();
+  let sourceId="";try{sourceId=decodeURIComponent(jsonMovie);}catch{return json({error:"Invalid movie id."},400);}const title=await env.DB.prepare("SELECT id,source_id,title,poster_url,release_year,content_type,synopsis,tmdb_id,rating,genres_json,screenshots_json,imdb_id,quality FROM titles WHERE source_category=? AND source_id=?").bind(category,sourceId).first<any>();
   if(!title)return json({error:"Movie not found in imported catalogue."},404);
   const links=await env.DB.prepare("SELECT quality AS label,url,quality,language AS audio,source_label AS server,episode_id FROM media_links WHERE title_id=? ORDER BY quality").bind(title.id).all<any>();
-  return json({...title,downloadLinks:links.results||[],screenshots:[],genres:[]});
+  return json({...title,imdbId:title.imdb_id,downloadLinks:links.results||[],screenshots:stringArray(title.screenshots_json),genres:stringArray(title.genres_json)});
  }
  if(p==="/api/health")return json({ok:true,service:"tgmovie"});
  if(["/api/unified","/api/v1/unified","/api/v1/media","/api/v1/search","/api/v1"].includes(p))return unifiedApi(req,env.DB);
@@ -94,7 +94,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   const order=random?"RANDOM()":"COALESCE(release_year,0) DESC,title COLLATE NOCASE";
   const rows=await env.DB.prepare("SELECT source_id,source_category,title,poster_url,release_year,content_type,rating FROM titles WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(...binds,limit,(page-1)*limit).all<any>();
   const total=Number(totalRow?.total||0);
-  const results=(rows.results||[]).filter((x:any)=>x.source_id&&x.source_category).map((x:any)=>({id:String(x.source_id),title:x.title,thumbnail:x.poster_url||"",link:"tgmovie://"+x.source_category+"/"+encodeURIComponent(String(x.source_id)),source:x.source_category,category:x.source_category,rating:x.rating,year:x.release_year?String(x.release_year):"",mediaType:x.content_type,isSeries:x.content_type==="series"}));
+  const results=(rows.results||[]).filter((x:any)=>x.source_id&&x.source_category).map((x:any)=>({id:String(x.source_id),title:x.title,thumbnail:x.poster_url||"",link:"tgmovie://"+x.source_category+"/"+encodeURIComponent(String(x.source_id)),source:x.source_category,category:x.source_category,rating:x.rating,year:x.release_year?String(x.release_year):"",mediaType:x.content_type,isSeries:x.content_type==="series",quality:x.quality,imdbId:x.imdb_id}));
   return json({results,page,total,hasMore:page*limit<total});
  }
  if(p==="/api/details"&&req.method==="GET"){
@@ -103,11 +103,11 @@ async function api(req:Request,env:Env):Promise<Response>{
   const parts=raw.slice(10).split("/"),source=parts.shift()||"";
   if(source!=="hollywood"&&source!=="bollywood")return json({error:"Invalid catalogue source."},400);
   let sourceId="";try{sourceId=decodeURIComponent(parts.join("/"));}catch{return json({error:"Invalid title reference."},400);}
-  const title=await env.DB.prepare("SELECT id,source_id,source_category,title,synopsis,poster_url,release_year,content_type,tmdb_id,rating FROM titles WHERE source_category=? AND source_id=?").bind(source,sourceId).first<any>();
+  const title=await env.DB.prepare("SELECT id,source_id,source_category,title,synopsis,poster_url,release_year,content_type,tmdb_id,rating,genres_json,screenshots_json,imdb_id,quality FROM titles WHERE source_category=? AND source_id=?").bind(source,sourceId).first<any>();
   if(!title)return json({error:"Title not found. Try syncing the catalogue from the Telegram bot."},404);
   const links=await env.DB.prepare("SELECT l.id,l.quality,l.language,l.format,l.source_label,l.url,e.episode_number,s.season_number FROM media_links l LEFT JOIN episodes e ON e.id=l.episode_id LEFT JOIN seasons s ON s.id=e.season_id WHERE l.title_id=? ORDER BY COALESCE(s.season_number,0),COALESCE(e.episode_number,0),l.quality").bind(title.id).all<any>();
   const downloadLinks=(links.results||[]).map((x:any)=>({id:x.id,label:x.season_number?"Season "+x.season_number+" · Episode "+x.episode_number:x.quality,quality:x.quality,url:x.url,audio:x.language,server:x.source_label,season:x.season_number,episode:x.episode_number}));
-  return json({details:{id:title.source_id,title:title.title,thumbnail:title.poster_url||"",screenshots:[],description:title.synopsis||"",overview:title.synopsis||"",rating:title.rating,year:title.release_year?String(title.release_year):"",isSeries:title.content_type==="series",tmdbId:title.tmdb_id,downloadLinks}});
+  return json({details:{id:title.source_id,title:title.title,thumbnail:title.poster_url||"",screenshots:stringArray(title.screenshots_json),genres:stringArray(title.genres_json),description:title.synopsis||"",overview:title.synopsis||"",rating:title.rating,year:title.release_year?String(title.release_year):"",quality:title.quality,imdbId:title.imdb_id,isSeries:title.content_type==="series",tmdbId:title.tmdb_id,downloadLinks}});
  }
 
  if(p==="/api/titles"&&req.method==="GET"){
