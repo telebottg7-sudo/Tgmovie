@@ -1,0 +1,4 @@
+ALTER TABLE titles ADD COLUMN genres_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE titles ADD COLUMN screenshots_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE titles ADD COLUMN imdb_id TEXT;
+ALTER TABLE titles ADD COLUMN quality TEXT;
