@@ -38,6 +38,10 @@ export function ApiDocsModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
             <p><code className="text-emerald-400">GET /api/search?q=...&source=hollywood&page=1</code><span className="block text-slate-400">Search the synced catalogue. Source: hollywood or bollywood.</span></p>
             <p><code className="text-emerald-400">GET /api/details?url=tgmovie://hollywood/ID</code><span className="block text-slate-400">Fetch title metadata and download links.</span></p>
             <p><code className="text-emerald-400">GET /api/nexdrive/solve?url=HTTPS_URL</code><span className="block text-slate-400">Resolve a supported Nexdrive link into mirrors and direct links when available.</span></p>
+            <p><code className="text-emerald-400">POST /api/nexdrive/solve</code><span className="block text-slate-400">Accepts JSON with url and optional deep=false.</span></p>
+            <p><code className="text-emerald-400">GET /api/resolve-link?url=HTTPS_URL</code><span className="block text-slate-400">Pirate69-compatible single-link resolver response.</span></p>
+            <p><code className="text-emerald-400">GET /api/json/search · /api/json/movie/ID</code><span className="block text-slate-400">Compatibility endpoints for imported Hollywood and Bollywood records.</span></p>
+            <p><code className="text-emerald-400">GET /api/unified · /api/v1/*</code><span className="block text-slate-400">Unified catalogue search and title lookup.</span></p>
             <p><code className="text-emerald-400">GET /api/health</code><span className="block text-slate-400">Check Worker health.</span></p>
           </div>
         </div>
