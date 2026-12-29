@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "tgmovie" generated at 2026-12-29T15:43:19.909Z.
