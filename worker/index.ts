@@ -83,6 +83,13 @@ async function api(req:Request,env:Env):Promise<Response>{
   const links=await env.DB.prepare("SELECT quality AS label,url,quality,language AS audio,source_label AS server,episode_id FROM media_links WHERE title_id=? ORDER BY quality").bind(title.id).all<any>();
   return json({...title,imdbId:title.imdb_id,downloadLinks:links.results||[],screenshots:stringArray(title.screenshots_json),genres:stringArray(title.genres_json)});
  }
+ if(p==="/api/github/info"&&req.method==="GET"){
+  const rows=await env.DB.prepare("SELECT source_category,COUNT(*) AS total FROM titles GROUP BY source_category").all<{source_category:string;total:number}>();
+  const counts={hollywood:0,bollywood:0,total:0};for(const row of rows.results||[]){if(row.source_category==="hollywood")counts.hollywood=Number(row.total);if(row.source_category==="bollywood")counts.bollywood=Number(row.total);}
+  counts.total=counts.hollywood+counts.bollywood;
+  const sync=await env.DB.prepare("SELECT MAX(imported_at) AS lastSynced FROM catalog_sync_state").first<{lastSynced:string|null}>();
+  return json({repo:"7xmovies/database",url:"https://github.com/7xmovies/database",branch:"main",rawUrl:"https://raw.githubusercontent.com/7xmovies/database/main",counts,lastSynced:sync?.lastSynced||null});
+ }
  if(p==="/api/health")return json({ok:true,service:"tgmovie"});
  if(["/api/unified","/api/v1/unified","/api/v1/media","/api/v1/search","/api/v1"].includes(p))return unifiedApi(req,env.DB);
  if(p==="/api/search"&&req.method==="GET"){
