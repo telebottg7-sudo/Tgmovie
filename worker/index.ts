@@ -92,7 +92,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   const binds=[q,q,q,source,source];
   const totalRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM titles WHERE "+where).bind(...binds).first<{total:number}>();
   const order=random?"RANDOM()":"COALESCE(release_year,0) DESC,title COLLATE NOCASE";
-  const rows=await env.DB.prepare("SELECT source_id,source_category,title,poster_url,release_year,content_type,rating FROM titles WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(...binds,limit,(page-1)*limit).all<any>();
+  const rows=await env.DB.prepare("SELECT source_id,source_category,title,poster_url,release_year,content_type,rating,quality,imdb_id FROM titles WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(...binds,limit,(page-1)*limit).all<any>();
   const total=Number(totalRow?.total||0);
   const results=(rows.results||[]).filter((x:any)=>x.source_id&&x.source_category).map((x:any)=>({id:String(x.source_id),title:x.title,thumbnail:x.poster_url||"",link:"tgmovie://"+x.source_category+"/"+encodeURIComponent(String(x.source_id)),source:x.source_category,category:x.source_category,rating:x.rating,year:x.release_year?String(x.release_year):"",mediaType:x.content_type,isSeries:x.content_type==="series",quality:x.quality,imdbId:x.imdb_id}));
   return json({results,page,total,hasMore:page*limit<total});
