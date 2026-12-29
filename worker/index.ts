@@ -89,8 +89,8 @@ async function api(req:Request,env:Env):Promise<Response>{
   const q=(u.searchParams.get("q")||"").trim().slice(0,100),source=(u.searchParams.get("source")||"all").toLowerCase();
   if(!["all","hollywood","bollywood"].includes(source))return json({error:"source must be all, hollywood, or bollywood."},400);
   const page=Math.max(1,Math.min(10000,Number(u.searchParams.get("page")||1)||1)),limit=24,random=u.searchParams.get("random")==="true";
-  const where="(?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='all' OR source_category=?)";
-  const binds=[q,q,q,source,source];
+  const where="(?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='all' OR source_category=?) AND (?='' OR EXISTS (SELECT 1 FROM json_each(titles.genres_json) AS genre WHERE lower(genre.value)=lower(?)))";
+  const binds=[q,q,q,source,source,category,category];
   const totalRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM titles WHERE "+where).bind(...binds).first<{total:number}>();
   const order=random?"RANDOM()":"COALESCE(release_year,0) DESC,title COLLATE NOCASE";
   const rows=await env.DB.prepare("SELECT source_id,source_category,title,poster_url,release_year,content_type,rating,quality,imdb_id FROM titles WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(...binds,limit,(page-1)*limit).all<any>();
