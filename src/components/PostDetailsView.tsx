@@ -39,7 +39,7 @@ const DownloadGroup: React.FC<{ title: string, links: DownloadLink[] }> = ({ tit
       {isOpen && (
         <div className="p-4 grid gap-3 border-t border-slate-200 dark:border-slate-800 animate-in slide-in-from-top-2 duration-300">
            {links.map((link, idx) => (
-             <ResolvableLink key={link.id || idx} link={link} />
+             <ResolvableLink key={idx} link={link} />
            ))}
         </div>
       )}
