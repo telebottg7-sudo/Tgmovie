@@ -433,11 +433,7 @@ export default function App() {
                   ? `Search Results for "${query}"`
                   : activeCategory 
                   ? `${activeCategory} Movies & Shows`
-                  : activeSource === 'bollywood' || activeSource === 'rogmovies'
-                  ? 'Bollywood Movies & Shows'
-                  : false
-                  ? 'X-Hub (18+) Movies'
-                  : 'Hollywood Movies & Shows'}
+                  : activeSource === 'bollywood' ? 'Bollywood Movies & Shows' : 'Hollywood Movies & Shows'}
               </h2>
             </div>
           </div>
