@@ -73,7 +73,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   const rows=await env.DB.prepare("SELECT source_id AS id,title,poster_url AS poster,release_year AS year,content_type AS mediaType,rating FROM titles WHERE source_category=? AND (?='' OR title LIKE '%'||?||'%' OR source_id LIKE '%'||?||'%') ORDER BY created_at DESC LIMIT 200").bind(category,q,q,q).all<any>();
   return json({results:(rows.results||[]).map((x:any)=>({...x,thumbnail:x.poster||""})),total:(rows.results||[]).length});
  }
- const jsonMovie=p.match(/^\\/api\\/json\\/movie\\/([^/]+)$/);
+ const jsonMovie=p.startsWith("/api/json/movie/")?p.slice("/api/json/movie/".length):"";
  if(jsonMovie&&req.method==="GET"){
   const source=(u.searchParams.get("source")||"hollywood").toLowerCase(),category=source==="vegamovies"?"hollywood":source==="rogmovies"?"bollywood":source;
   if(!["hollywood","bollywood"].includes(category))return json({error:"This Tgmovie build supports Hollywood and Bollywood sources only."},400);
