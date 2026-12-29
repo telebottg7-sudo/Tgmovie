@@ -5,6 +5,7 @@ import { PostDetails, DownloadLink, MediaItem } from '../types';
 import { getProxyUrl, cleanDisplayTitle } from '../utils/url';
 import { MediaGrid } from './MediaGrid';
 import { NexdriveResolver } from './NexdriveResolver';
+import { ResolvableLink } from './ResolvableLink';
 
 interface PostDetailsViewProps {
   loading: boolean;
@@ -38,7 +39,7 @@ const DownloadGroup: React.FC<{ title: string, links: DownloadLink[] }> = ({ tit
       {isOpen && (
         <div className="p-4 grid gap-3 border-t border-slate-200 dark:border-slate-800 animate-in slide-in-from-top-2 duration-300">
            {links.map((link, idx) => (
-             <a key={idx} href={link.url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition-colors"><span className="min-w-0"><b className="block text-sm text-slate-900 dark:text-slate-100">{link.label || "Open download link"}</b><small className="block text-xs text-slate-500 mt-1">{link.quality || "Standard"} · {link.audio || "Unknown audio"} · {link.server || "Source"}</small></span><span className="text-indigo-500 text-sm font-semibold shrink-0">Open ↗</span></a>
+             <ResolvableLink key={link.id || idx} link={link} />
            ))}
         </div>
       )}
