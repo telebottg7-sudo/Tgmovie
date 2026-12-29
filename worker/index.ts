@@ -93,7 +93,7 @@ async function api(req:Request,env:Env):Promise<Response>{
  if(p==="/api/health")return json({ok:true,service:"tgmovie"});
  if(["/api/unified","/api/v1/unified","/api/v1/media","/api/v1/search","/api/v1"].includes(p))return unifiedApi(req,env.DB);
  if(p==="/api/search"&&req.method==="GET"){
-  const q=(u.searchParams.get("q")||"").trim().slice(0,100),source=(u.searchParams.get("source")||"all").toLowerCase();
+  const q=(u.searchParams.get("q")||"").trim().slice(0,100),source=(u.searchParams.get("source")||"all").toLowerCase(),category=(u.searchParams.get("category")||"").trim().slice(0,60);
   if(!["all","hollywood","bollywood"].includes(source))return json({error:"source must be all, hollywood, or bollywood."},400);
   const page=Math.max(1,Math.min(10000,Number(u.searchParams.get("page")||1)||1)),limit=24,random=u.searchParams.get("random")==="true";
   const where="(?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='all' OR source_category=?) AND (?='' OR EXISTS (SELECT 1 FROM json_each(titles.genres_json) AS genre WHERE lower(genre.value)=lower(?)))";
