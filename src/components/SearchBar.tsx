@@ -18,8 +18,7 @@ export function SearchBar({ query, setQuery, onSearch, loading, onClear, source 
   };
 
   const getPlaceholder = () => {
-    if (source === 'bollywood' || source === 'rogmovies') return 'Search Bollywood movies, series...';
-    if (source === 'xprimehub') return 'Search X-Hub (18+) movies, series...';
+    if (source === 'bollywood') return 'Search Bollywood movies, series...';
     return 'Search Hollywood movies, series...';
   };
 
