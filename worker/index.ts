@@ -25,6 +25,23 @@ async function admin(req:Request,env:Env):Promise<"invalid_session"|"not_admin"|
 async function api(req:Request,env:Env):Promise<Response>{
  const u=new URL(req.url),p=u.pathname;
  if(req.method==="OPTIONS")return new Response(null,{headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-telegram-init-data"}});
+ if(p==="/api/nexdrive/solve"&&req.method==="GET"){
+  const raw=u.searchParams.get("url")||"";
+  if(raw.length>2048)return json({success:false,error:"Nexdrive URL is too long."},400);
+  let target:URL;
+  try{target=new URL(raw);}catch{return json({success:false,error:"A valid Nexdrive URL is required."},400);}
+  if(target.protocol!=="https:"||!/^nexdrive\\.(beer|fit|click)$/i.test(target.hostname)||target.username||target.password)return json({success:false,error:"Only supported HTTPS Nexdrive links are accepted."},400);
+  try{
+   const upstream=new URL("https://pirated69.vercel.app/api/nexdrive/solve");
+   upstream.searchParams.set("url",target.toString());
+   upstream.searchParams.set("deep","true");
+   const response=await fetch(upstream.toString(),{headers:{"accept":"application/json"},signal:AbortSignal.timeout(25000)});
+   const payload=await response.json() as {success?:boolean;error?:string;[key:string]:unknown};
+   if(!response.ok)return json({success:false,error:payload.error||"Pirate69 resolver returned HTTP "+response.status},502);
+   if(payload.success!==true)return json({success:false,error:payload.error||"Pirate69 could not resolve this Nexdrive link."},502);
+   return json(payload);
+  }catch(error){return json({success:false,error:error instanceof Error?error.message:"Pirate69 resolver is temporarily unavailable."},502);}
+ }
  if(p==="/api/health")return json({ok:true,service:"tgmovie"});
  if(["/api/unified","/api/v1/unified","/api/v1/media","/api/v1/search","/api/v1"].includes(p))return unifiedApi(req,env.DB);
  if(p==="/api/search"&&req.method==="GET"){

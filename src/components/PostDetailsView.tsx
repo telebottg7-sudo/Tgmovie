@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { PostDetails, DownloadLink, MediaItem } from '../types';
 import { getProxyUrl, cleanDisplayTitle } from '../utils/url';
 import { MediaGrid } from './MediaGrid';
+import { NexdriveResolver } from './NexdriveResolver';
 
 interface PostDetailsViewProps {
   loading: boolean;
@@ -318,6 +319,8 @@ export function PostDetailsView({ loading, error, details, onBack, isInWatchlist
                  )}
               </div>
             )}
+
+            <NexdriveResolver />
 
             {/* Screenshots */}
             {details.screenshots && details.screenshots.length > 0 && (
