@@ -30,7 +30,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   if(raw.length>2048)return json({success:false,error:"Nexdrive URL is too long."},400);
   let target:URL;
   try{target=new URL(raw);}catch{return json({success:false,error:"A valid Nexdrive URL is required."},400);}
-  if(target.protocol!=="https:"||!/^nexdrive\\.(beer|fit|click)$/i.test(target.hostname)||target.username||target.password)return json({success:false,error:"Only supported HTTPS Nexdrive links are accepted."},400);
+  if(target.protocol!=="https:"||!/^nexdrive\.(beer|fit|click)$/i.test(target.hostname)||target.username||target.password)return json({success:false,error:"Only supported HTTPS Nexdrive links are accepted."},400);
   try{
    const upstream=new URL("https://pirated69.vercel.app/api/nexdrive/solve");
    upstream.searchParams.set("url",target.toString());
@@ -48,7 +48,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   try{body=await req.json() as {url?:unknown;deep?:unknown};}catch{return json({success:false,error:"A JSON request body is required."},400);}
   if(typeof body.url!=="string"||body.url.length>2048)return json({success:false,error:"url string in request body is required."},400);
   let target:URL;try{target=new URL(body.url);}catch{return json({success:false,error:"A valid Nexdrive URL is required."},400);}
-  if(target.protocol!=="https:"||!/^nexdrive\\.(beer|fit|click)$/i.test(target.hostname)||target.username||target.password)return json({success:false,error:"Only supported HTTPS Nexdrive links are accepted."},400);
+  if(target.protocol!=="https:"||!/^nexdrive\.(beer|fit|click)$/i.test(target.hostname)||target.username||target.password)return json({success:false,error:"Only supported HTTPS Nexdrive links are accepted."},400);
   try{const upstream=new URL("https://pirated69.vercel.app/api/nexdrive/solve");upstream.searchParams.set("url",target.toString());upstream.searchParams.set("deep",body.deep===false?"false":"true");const response=await fetch(upstream.toString(),{headers:{"accept":"application/json"},signal:AbortSignal.timeout(25000)});const payload=await response.json() as {success?:boolean;error?:string;[key:string]:unknown};if(!response.ok||payload.success!==true)return json({success:false,error:payload.error||"Pirate69 resolver request failed."},502);return json(payload);}catch(error){return json({success:false,error:error instanceof Error?error.message:"Resolver unavailable."},502);}
  }
  if(p==="/api/nexdrive"&&req.method==="GET")return json({status:"online",name:"Tgmovie Nexdrive Solver API",version:"1.0.0",description:"Resolve supported Nexdrive links through the Pirate69 resolver service.",cors:"Enabled",endpoints:{solve_get:"/api/nexdrive/solve?url={nexdrive_url}&deep=true",solve_post:"/api/nexdrive/solve"},docs:"/api/docs"});
@@ -56,7 +56,7 @@ async function api(req:Request,env:Env):Promise<Response>{
   const raw=(u.searchParams.get("url")||"").trim();if(!raw)return json({error:"URL is required."},400);
   let target:URL;try{target=new URL(raw);}catch{return json({error:"A valid HTTPS URL is required."},400);}
   if(target.protocol!=="https:")return json({error:"Only HTTPS links are accepted."},400);
-  if(!/^nexdrive\\.(beer|fit|click)$/i.test(target.hostname))return json({resolvedUrl:target.toString()});
+  if(!/^nexdrive\.(beer|fit|click)$/i.test(target.hostname))return json({resolvedUrl:target.toString()});
   const upstream=new URL("https://pirated69.vercel.app/api/nexdrive/solve");upstream.searchParams.set("url",target.toString());upstream.searchParams.set("deep","true");
   try{const response=await fetch(upstream.toString(),{headers:{"accept":"application/json"},signal:AbortSignal.timeout(25000)});const data=await response.json() as any;if(!response.ok||data.success!==true)return json({error:data.error||"Unable to resolve link."},502);
    const mirrors=Array.isArray(data.mirrors)?data.mirrors:[];
