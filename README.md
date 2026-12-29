@@ -7,7 +7,9 @@ A Telegram Mini App and bot-powered movie/series catalogue built for Cloudflare 
 - Pirate69-inspired responsive catalogue interface.
 - Hollywood and Bollywood catalogues.
 - Search, pagination, random discovery, watchlist and recent history.
-- Movie and series detail pages with grouped source links.
+- Movie and series detail pages with grouped source links, provider-aware link cards and season/episode metadata.
+- Standalone Nexdrive solver with episode/mirror results and direct-download links when supplied by the resolver.
+- API reference and live search tester.
 - Telegram bot entry point and Mini App launch.
 - Admin-only `/sync` command to import catalogue metadata from the configured GitHub database into Cloudflare D1.
 - Cloudflare Worker API and static frontend served from one deployment.
@@ -24,10 +26,14 @@ The Mini App reads catalogue records through the Worker API. It does not call th
 
 ## API
 
-- `GET /api/health`
-- `GET /api/search?q=batman&source=hollywood&page=1`
-- `GET /api/details?url=tgmovie%3A%2F%2Fhollywood%2F<source-id>`
-- Existing structured API: `/api/unified`, `/api/v1/search`, `/api/v1/media`
+- `GET /api/` or `GET /api/docs` — API reference.
+- `GET /api/health` and `GET /api/github/info` — service and catalogue status.
+- `GET /api/search?q=batman&source=hollywood&page=1` — supports all, Hollywood, Bollywood, random discovery and imported genre filters.
+- `GET /api/details?url=tgmovie%3A%2F%2Fhollywood%2F<source-id>` — metadata, genres, screenshots and download links.
+- `GET /api/nexdrive/solve?url=<https-url>&deep=true` and `POST /api/nexdrive/solve` — Nexdrive resolver.
+- `GET /api/resolve-link?url=<https-url>` — Pirate69-compatible resolver response.
+- `GET /api/json/search` and `GET /api/json/movie/<id>` — compatibility routes for imported Hollywood/Bollywood records.
+- Structured catalogue API: `/api/unified`, `/api/v1/unified`, `/api/v1/search`, `/api/v1/media`.
 
 ## Cloudflare configuration
 

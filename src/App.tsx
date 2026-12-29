@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Film, Loader2, Menu, History, Sun, Moon, Trash2, Bell } from 'lucide-react';
+import { Film, Loader2, Menu, History, Sun, Moon, Trash2, Bell, Code2, Zap } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { MediaItem, SearchResponse, PostDetails, DetailsResponse, SourceType } from './types';
 import { SearchBar } from './components/SearchBar';
@@ -8,6 +8,8 @@ import { MediaGridSkeleton } from './components/MediaGridSkeleton';
 import { PostDetailsView } from './components/PostDetailsView';
 import { Sidebar } from './components/Sidebar';
 import { Footer } from './components/Footer';
+import { ApiDocsModal } from './components/ApiDocsModal';
+import { NexdriveSolverModal } from './components/NexdriveSolverModal';
 import { cleanDisplayTitle } from './utils/url';
 
 const CATEGORIES = [
@@ -36,6 +38,8 @@ export default function App() {
   const [notifications] = useState<string[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [hasUnreadNotifications] = useState(false);
+  const [isApiDocsOpen, setIsApiDocsOpen] = useState(false);
+  const [isSolverModalOpen, setIsSolverModalOpen] = useState(false);
 
   const handleNotificationClick = () => setShowNotifications(!showNotifications);
 
@@ -303,6 +307,8 @@ export default function App() {
           </div>
           
           <div className="flex items-center gap-2">
+            <button onClick={() => setIsSolverModalOpen(true)} aria-label="Open Nexdrive solver" title="Nexdrive solver" className="p-2 rounded-full text-slate-600 dark:text-slate-400 hover:text-indigo-600 hover:bg-slate-200 dark:hover:bg-slate-800"><Zap className="w-5 h-5" /></button>
+            <button onClick={() => setIsApiDocsOpen(true)} aria-label="Open API documentation" title="API documentation" className="p-2 rounded-full text-slate-600 dark:text-slate-400 hover:text-indigo-600 hover:bg-slate-200 dark:hover:bg-slate-800"><Code2 className="w-5 h-5" /></button>
             {/* Notifications */}
             <div className="relative">
               <button
@@ -573,6 +579,8 @@ export default function App() {
         )}
       </main>
       <Footer />
+      <NexdriveSolverModal isOpen={isSolverModalOpen} onClose={() => setIsSolverModalOpen(false)} />
+      <ApiDocsModal isOpen={isApiDocsOpen} onClose={() => setIsApiDocsOpen(false)} />
 
     </div>
   );
