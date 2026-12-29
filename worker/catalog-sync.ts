@@ -42,20 +42,26 @@ export async function importChunk(db: D1Database, category: FeedCategory, chunk:
     const isSeries = Boolean(record.isSeries || record.mediaType === "tv" || record.mediaType === "series");
     const year = Number.parseInt(String(record.year || ""), 10);
     const poster = typeof record.poster === "string" && record.poster.startsWith("https://") ? record.poster : null;
-    const synopsis = String(record.overview || record.synopsis || "").slice(0, 5000);
+    const synopsis = String(record.overview || record.synopsis || record.description || "").slice(0, 5000);
     const categoryName = category === "hollywood" ? "Hollywood" : "Bollywood";
     const links = Array.isArray(record.downloadLinks) ? record.downloadLinks : [];
-    statements.push(db.prepare(`INSERT INTO titles
-      (slug,title,original_title,synopsis,poster_url,release_year,content_type,category,language,source_id,source_category,tmdb_id,rating)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+    const genres = Array.isArray(record.categories) ? record.categories : Array.isArray(record.genres) ? record.genres : [];
+    const screenshots = Array.isArray(record.screenshots) ? record.screenshots.filter((x: unknown) => typeof x === "string" && x.startsWith("https://")).slice(0, 20) : [];
+    statements.push(db.prepare(\`INSERT INTO titles
+      (slug,title,original_title,synopsis,poster_url,release_year,content_type,category,language,source_id,source_category,tmdb_id,rating,genres_json,screenshots_json,imdb_id,quality)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(source_category,source_id) DO UPDATE SET
       title=excluded.title, original_title=excluded.original_title, synopsis=excluded.synopsis,
       poster_url=excluded.poster_url, release_year=excluded.release_year, content_type=excluded.content_type,
-      category=excluded.category, language=excluded.language, tmdb_id=excluded.tmdb_id, rating=excluded.rating`)
-      .bind(`${category}-${sourceId}`, title, title, synopsis, poster, Number.isFinite(year) ? year : null,
+      category=excluded.category, language=excluded.language, tmdb_id=excluded.tmdb_id, rating=excluded.rating,
+      genres_json=excluded.genres_json, screenshots_json=excluded.screenshots_json, imdb_id=excluded.imdb_id, quality=excluded.quality\`)
+      .bind(\`\${category}-\${sourceId}\`, title, title, synopsis, poster, Number.isFinite(year) ? year : null,
         isSeries ? "series" : "movie", categoryName,
         String(links.find((x: any) => x?.audio)?.audio || "Unknown"),
-        sourceId, category, Number(record.tmdbId) || null, Number(record.rating) || null));
+        sourceId, category, Number(record.tmdbId) || null, Number(record.rating) || null,
+        JSON.stringify(genres.filter((x: unknown) => typeof x === "string").slice(0, 40)),
+        JSON.stringify(screenshots), typeof record.imdbId === "string" ? record.imdbId : null,
+        typeof record.quality === "string" ? record.quality : null));
     statements.push(db.prepare("DELETE FROM media_links WHERE title_id=(SELECT id FROM titles WHERE source_category=? AND source_id=?)").bind(category, sourceId));
     statements.push(db.prepare("DELETE FROM seasons WHERE title_id=(SELECT id FROM titles WHERE source_category=? AND source_id=?)").bind(category, sourceId));
 
