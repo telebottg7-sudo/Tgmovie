@@ -49,7 +49,7 @@ let cachedLocknoteText: string | null = null;
 let lastLocknoteFetchTime = 0;
 
 export function PostDetailsView({ loading, error, details, selectedPostUrl, onBack, isInWatchlist, onToggleWatchlist, relatedPosts, onRelatedPostClick }: PostDetailsViewProps) {
-  const [isUnlocked] = useState(true);
+  const [isUnlocked,setIsUnlocked] = useState(true);
   const [notification] = useState('Download links are supplied by the catalogue source.');
   // Update Document Meta for SEO when viewing details
   useEffect(() => {
