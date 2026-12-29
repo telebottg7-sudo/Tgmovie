@@ -52,6 +52,8 @@ npm run typecheck
 npm run build
 ```
 
+Pull-request CI also runs Wrangler's dry-run bundler to validate the Cloudflare Worker package.
+
 ## Responsible use
 
 Only publish or distribute media and download links that you have the rights and permission to share. Tgmovie stores and presents source-provided link records; it does not bypass third-party access controls or protected link pages.
