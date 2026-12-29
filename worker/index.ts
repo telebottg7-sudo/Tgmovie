@@ -77,7 +77,7 @@ async function api(req:Request,env:Env):Promise<Response>{
  if(jsonMovie&&req.method==="GET"){
   const source=(u.searchParams.get("source")||"hollywood").toLowerCase(),category=source==="vegamovies"?"hollywood":source==="rogmovies"?"bollywood":source;
   if(!["hollywood","bollywood"].includes(category))return json({error:"This Tgmovie build supports Hollywood and Bollywood sources only."},400);
-  const sourceId=decodeURIComponent(jsonMovie[1]);const title=await env.DB.prepare("SELECT id,source_id,title,poster_url,release_year,content_type,synopsis,tmdb_id,rating FROM titles WHERE source_category=? AND source_id=?").bind(category,sourceId).first<any>();
+  let sourceId="";try{sourceId=decodeURIComponent(jsonMovie);}catch{return json({error:"Invalid movie id."},400);}const title=await env.DB.prepare("SELECT id,source_id,title,poster_url,release_year,content_type,synopsis,tmdb_id,rating FROM titles WHERE source_category=? AND source_id=?").bind(category,sourceId).first<any>();
   if(!title)return json({error:"Movie not found in imported catalogue."},404);
   const links=await env.DB.prepare("SELECT quality AS label,url,quality,language AS audio,source_label AS server,episode_id FROM media_links WHERE title_id=? ORDER BY quality").bind(title.id).all<any>();
   return json({...title,downloadLinks:links.results||[],screenshots:[],genres:[]});
