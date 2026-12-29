@@ -47,15 +47,15 @@ export async function importChunk(db: D1Database, category: FeedCategory, chunk:
     const links = Array.isArray(record.downloadLinks) ? record.downloadLinks : [];
     const genres = Array.isArray(record.categories) ? record.categories : Array.isArray(record.genres) ? record.genres : [];
     const screenshots = Array.isArray(record.screenshots) ? record.screenshots.filter((x: unknown) => typeof x === "string" && x.startsWith("https://")).slice(0, 20) : [];
-    statements.push(db.prepare(\`INSERT INTO titles
+    statements.push(db.prepare(`INSERT INTO titles
       (slug,title,original_title,synopsis,poster_url,release_year,content_type,category,language,source_id,source_category,tmdb_id,rating,genres_json,screenshots_json,imdb_id,quality)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(source_category,source_id) DO UPDATE SET
       title=excluded.title, original_title=excluded.original_title, synopsis=excluded.synopsis,
       poster_url=excluded.poster_url, release_year=excluded.release_year, content_type=excluded.content_type,
       category=excluded.category, language=excluded.language, tmdb_id=excluded.tmdb_id, rating=excluded.rating,
-      genres_json=excluded.genres_json, screenshots_json=excluded.screenshots_json, imdb_id=excluded.imdb_id, quality=excluded.quality\`)
-      .bind(\`\${category}-\${sourceId}\`, title, title, synopsis, poster, Number.isFinite(year) ? year : null,
+      genres_json=excluded.genres_json, screenshots_json=excluded.screenshots_json, imdb_id=excluded.imdb_id, quality=excluded.quality`)
+      .bind(`${category}-${sourceId}`, title, title, synopsis, poster, Number.isFinite(year) ? year : null,
         isSeries ? "series" : "movie", categoryName,
         String(links.find((x: any) => x?.audio)?.audio || "Unknown"),
         sourceId, category, Number(record.tmdbId) || null, Number(record.rating) || null,
