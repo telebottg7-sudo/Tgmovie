@@ -1,4 +1,3 @@
-import React from 'react';
 import { Home, Film, X, Bookmark, History } from 'lucide-react';
 import { SourceType } from '../types';
 interface SidebarProps { isOpen:boolean; onClose:()=>void; categories:string[]; activeCategory:string; onSelectCategory:(cat:string)=>void; onHomeClick:()=>void; onWatchlistClick:()=>void; isWatchlistView:boolean; onHistoryClick:()=>void; isHistoryView:boolean; activeSource?:SourceType; onSelectSource?:(source:SourceType)=>void; }
