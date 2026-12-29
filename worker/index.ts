@@ -42,6 +42,46 @@ async function api(req:Request,env:Env):Promise<Response>{
    return json(payload);
   }catch(error){return json({success:false,error:error instanceof Error?error.message:"Pirate69 resolver is temporarily unavailable."},502);}
  }
+
+ if(p==="/api/nexdrive/solve"&&req.method==="POST"){
+  let body:{url?:unknown;deep?:unknown};
+  try{body=await req.json() as {url?:unknown;deep?:unknown};}catch{return json({success:false,error:"A JSON request body is required."},400);}
+  if(typeof body.url!=="string"||body.url.length>2048)return json({success:false,error:"url string in request body is required."},400);
+  let target:URL;try{target=new URL(body.url);}catch{return json({success:false,error:"A valid Nexdrive URL is required."},400);}
+  if(target.protocol!=="https:"||!/^nexdrive\\.(beer|fit|click)$/i.test(target.hostname)||target.username||target.password)return json({success:false,error:"Only supported HTTPS Nexdrive links are accepted."},400);
+  try{const upstream=new URL("https://pirated69.vercel.app/api/nexdrive/solve");upstream.searchParams.set("url",target.toString());upstream.searchParams.set("deep",body.deep===false?"false":"true");const response=await fetch(upstream.toString(),{headers:{"accept":"application/json"},signal:AbortSignal.timeout(25000)});const payload=await response.json() as {success?:boolean;error?:string;[key:string]:unknown};if(!response.ok||payload.success!==true)return json({success:false,error:payload.error||"Pirate69 resolver request failed."},502);return json(payload);}catch(error){return json({success:false,error:error instanceof Error?error.message:"Resolver unavailable."},502);}
+ }
+ if(p==="/api/nexdrive"&&req.method==="GET")return json({status:"online",name:"Tgmovie Nexdrive Solver API",version:"1.0.0",description:"Resolve supported Nexdrive links through the Pirate69 resolver service.",cors:"Enabled",endpoints:{solve_get:"/api/nexdrive/solve?url={nexdrive_url}&deep=true",solve_post:"/api/nexdrive/solve"},docs:"/api/docs"});
+ if(p==="/api/resolve-link"&&req.method==="GET"){
+  const raw=(u.searchParams.get("url")||"").trim();if(!raw)return json({error:"URL is required."},400);
+  let target:URL;try{target=new URL(raw);}catch{return json({error:"A valid HTTPS URL is required."},400);}
+  if(target.protocol!=="https:")return json({error:"Only HTTPS links are accepted."},400);
+  if(!/^nexdrive\\.(beer|fit|click)$/i.test(target.hostname))return json({resolvedUrl:target.toString()});
+  const upstream=new URL("https://pirated69.vercel.app/api/nexdrive/solve");upstream.searchParams.set("url",target.toString());upstream.searchParams.set("deep","true");
+  try{const response=await fetch(upstream.toString(),{headers:{"accept":"application/json"},signal:AbortSignal.timeout(25000)});const data=await response.json() as any;if(!response.ok||data.success!==true)return json({error:data.error||"Unable to resolve link."},502);
+   const mirrors=Array.isArray(data.mirrors)?data.mirrors:[];
+   if(mirrors.length===1){const m=mirrors[0];return json({resolvedUrl:m.directDownloadUrl||m.url,directDownloadUrl:m.directDownloadUrl,mirrors});}
+   if(mirrors.length>1)return json({resolvedUrls:mirrors.map((m:any)=>({name:m.name||m.server||"Mirror",url:m.directDownloadUrl||m.url,originalMirrorUrl:m.url,directDownloadUrl:m.directDownloadUrl,server:m.server,episode:m.episode,episodeName:m.episodeName})),isSeries:Boolean(data.isSeries),totalEpisodes:data.totalEpisodes,episodes:data.episodes,mirrors});
+   return json({resolvedUrl:target.toString()});
+  }catch(error){return json({error:error instanceof Error?error.message:"Resolver unavailable.",originalUrl:raw},502);}
+ }
+ if(p==="/api/"||p==="/api"||p==="/api/docs")return json({name:"Tgmovie Universal Media API",version:"1.0.0",description:"Search the imported Hollywood and Bollywood catalogues, inspect titles, and resolve supported Nexdrive links.",cors:"Enabled",endpoints:{search:{path:"/api/search",method:"GET",parameters:["q","source=all|hollywood|bollywood","page","random"]},details:{path:"/api/details?url=tgmovie://{source}/{id}",method:"GET"},unified:{path:"/api/unified",aliases:["/api/v1/unified","/api/v1/media","/api/v1/search","/api/v1"],method:"GET",parameters:["q","source","category","type","page","limit","id"]},nexdrive:{path:"/api/nexdrive/solve",methods:["GET","POST"],parameters:["url","deep"]},resolveLink:{path:"/api/resolve-link?url={https_url}",method:"GET"},health:{path:"/api/health",method:"GET"},jsonSearch:{path:"/api/json/search?q={query}&source=hollywood",method:"GET"},jsonMovie:{path:"/api/json/movie/{id}?source=hollywood",method:"GET"}}});
+ if(p==="/api/json/search"&&req.method==="GET"){
+  const q=(u.searchParams.get("q")||"").trim().slice(0,100),source=(u.searchParams.get("source")||"hollywood").toLowerCase();
+  const category=source==="vegamovies"?"hollywood":source==="rogmovies"?"bollywood":source;
+  if(!["hollywood","bollywood"].includes(category))return json({error:"This Tgmovie build supports Hollywood and Bollywood sources only."},400);
+  const rows=await env.DB.prepare("SELECT source_id AS id,title,poster_url AS poster,release_year AS year,content_type AS mediaType,rating FROM titles WHERE source_category=? AND (?='' OR title LIKE '%'||?||'%' OR source_id LIKE '%'||?||'%') ORDER BY created_at DESC LIMIT 200").bind(category,q,q,q).all<any>();
+  return json({results:(rows.results||[]).map((x:any)=>({...x,thumbnail:x.poster||""})),total:(rows.results||[]).length});
+ }
+ const jsonMovie=p.match(/^\\/api\\/json\\/movie\\/([^/]+)$/);
+ if(jsonMovie&&req.method==="GET"){
+  const source=(u.searchParams.get("source")||"hollywood").toLowerCase(),category=source==="vegamovies"?"hollywood":source==="rogmovies"?"bollywood":source;
+  if(!["hollywood","bollywood"].includes(category))return json({error:"This Tgmovie build supports Hollywood and Bollywood sources only."},400);
+  const sourceId=decodeURIComponent(jsonMovie[1]);const title=await env.DB.prepare("SELECT id,source_id,title,poster_url,release_year,content_type,synopsis,tmdb_id,rating FROM titles WHERE source_category=? AND source_id=?").bind(category,sourceId).first<any>();
+  if(!title)return json({error:"Movie not found in imported catalogue."},404);
+  const links=await env.DB.prepare("SELECT quality AS label,url,quality,language AS audio,source_label AS server,episode_id FROM media_links WHERE title_id=? ORDER BY quality").bind(title.id).all<any>();
+  return json({...title,downloadLinks:links.results||[],screenshots:[],genres:[]});
+ }
  if(p==="/api/health")return json({ok:true,service:"tgmovie"});
  if(["/api/unified","/api/v1/unified","/api/v1/media","/api/v1/search","/api/v1"].includes(p))return unifiedApi(req,env.DB);
  if(p==="/api/search"&&req.method==="GET"){
