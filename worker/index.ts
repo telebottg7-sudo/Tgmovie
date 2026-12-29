@@ -27,6 +27,32 @@ async function api(req:Request,env:Env):Promise<Response>{
  if(req.method==="OPTIONS")return new Response(null,{headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-telegram-init-data"}});
  if(p==="/api/health")return json({ok:true,service:"tgmovie"});
  if(["/api/unified","/api/v1/unified","/api/v1/media","/api/v1/search","/api/v1"].includes(p))return unifiedApi(req,env.DB);
+ if(p==="/api/search"&&req.method==="GET"){
+  const q=(u.searchParams.get("q")||"").trim().slice(0,100),source=(u.searchParams.get("source")||"all").toLowerCase();
+  if(!["all","hollywood","bollywood"].includes(source))return json({error:"source must be all, hollywood, or bollywood."},400);
+  const page=Math.max(1,Math.min(10000,Number(u.searchParams.get("page")||1)||1)),limit=24,random=u.searchParams.get("random")==="true";
+  const where="(?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='all' OR source_category=?)";
+  const binds=[q,q,q,source,source];
+  const totalRow=await env.DB.prepare("SELECT COUNT(*) AS total FROM titles WHERE "+where).bind(...binds).first<{total:number}>();
+  const order=random?"RANDOM()":"COALESCE(release_year,0) DESC,title COLLATE NOCASE";
+  const rows=await env.DB.prepare("SELECT source_id,source_category,title,poster_url,release_year,content_type,rating FROM titles WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(...binds,limit,(page-1)*limit).all<any>();
+  const total=Number(totalRow?.total||0);
+  const results=(rows.results||[]).filter((x:any)=>x.source_id&&x.source_category).map((x:any)=>({id:String(x.source_id),title:x.title,thumbnail:x.poster_url||"",link:"tgmovie://"+x.source_category+"/"+encodeURIComponent(String(x.source_id)),source:x.source_category,category:x.source_category,rating:x.rating,year:x.release_year?String(x.release_year):"",mediaType:x.content_type,isSeries:x.content_type==="series"}));
+  return json({results,page,total,hasMore:page*limit<total});
+ }
+ if(p==="/api/details"&&req.method==="GET"){
+  const raw=u.searchParams.get("url")||"";
+  if(!raw.startsWith("tgmovie://"))return json({error:"Invalid Tgmovie title reference."},400);
+  const parts=raw.slice(10).split("/"),source=parts.shift()||"";
+  if(source!=="hollywood"&&source!=="bollywood")return json({error:"Invalid catalogue source."},400);
+  let sourceId="";try{sourceId=decodeURIComponent(parts.join("/"));}catch{return json({error:"Invalid title reference."},400);}
+  const title=await env.DB.prepare("SELECT id,source_id,source_category,title,synopsis,poster_url,release_year,content_type,tmdb_id,rating FROM titles WHERE source_category=? AND source_id=?").bind(source,sourceId).first<any>();
+  if(!title)return json({error:"Title not found. Try syncing the catalogue from the Telegram bot."},404);
+  const links=await env.DB.prepare("SELECT l.id,l.quality,l.language,l.format,l.source_label,l.url,e.episode_number,s.season_number FROM media_links l LEFT JOIN episodes e ON e.id=l.episode_id LEFT JOIN seasons s ON s.id=e.season_id WHERE l.title_id=? ORDER BY COALESCE(s.season_number,0),COALESCE(e.episode_number,0),l.quality").bind(title.id).all<any>();
+  const downloadLinks=(links.results||[]).map((x:any)=>({id:x.id,label:x.season_number?"Season "+x.season_number+" · Episode "+x.episode_number:x.quality,quality:x.quality,url:x.url,audio:x.language,server:x.source_label,season:x.season_number,episode:x.episode_number}));
+  return json({details:{id:title.source_id,title:title.title,thumbnail:title.poster_url||"",screenshots:[],description:title.synopsis||"",overview:title.synopsis||"",rating:title.rating,year:title.release_year?String(title.release_year):"",isSeries:title.content_type==="series",tmdbId:title.tmdb_id,downloadLinks}});
+ }
+
  if(p==="/api/titles"&&req.method==="GET"){
   const q=(u.searchParams.get("q")||"").trim().slice(0,100),type=u.searchParams.get("type")||"",cat=u.searchParams.get("category")||"",page=Math.max(1,Number(u.searchParams.get("page")||1));
   const rows=await env.DB.prepare("SELECT id,slug,title,synopsis,poster_url,release_year,content_type,category,language,rating FROM titles WHERE (?='' OR title LIKE '%'||?||'%' OR original_title LIKE '%'||?||'%') AND (?='' OR content_type=?) AND (?='' OR category=?) ORDER BY created_at DESC LIMIT 24 OFFSET ?").bind(q,q,q,type,type,cat,cat,(page-1)*24).all();
